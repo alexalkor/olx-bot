@@ -131,6 +131,19 @@ function readyFree(lang) {
   };
 }
 
+export const PREVIEW_N = 3;
+async function sendPreview(env, chatId, search, lang, deps) {
+  const r = await fetchOffers(search, { fetchImpl: deps.fetchImpl });
+  if (!r.ok) return null;
+  const since = new Date(deps.now().getTime() - SHOW_MAX_AGE_DAYS * 86400000).toISOString();
+  const list = selectNew(r.offers, [], search, { since }).slice(0, PREVIEW_N);
+  if (!list.length) return send(env, chatId, t(lang, "preview_none"), deps);
+  await send(env, chatId, t(lang, "preview", list.length), deps);
+  for (const o of list) await sendOffer(env, chatId, o, lang, deps);
+  await st.addSeen(env.OFFERS_KV, chatId, search.id, list.map((o) => o.id));
+  return null;
+}
+
 export async function runShowNow(env, chatId, search, offset, lang, deps) {
   const r = await fetchOffers(search, { fetchImpl: deps.fetchImpl });
   if (!r.ok) {
@@ -321,6 +334,7 @@ async function handleSearchAction(env, chatId, msgId, searchId, action, arg, lan
     case "dv": {
       const v = ["off", "instant", "1h", "3h", "daily"].includes(arg) ? arg : "off";
       const nowIso = deps.now().toISOString();
+      const before = s.delivery;
       await upd((x) => ({
         ...x,
         delivery: v,
@@ -328,7 +342,10 @@ async function handleSearchAction(env, chatId, msgId, searchId, action, arg, lan
         subscribedAt: v !== "off" && (x.delivery === "off" || !x.subscribedAt) ? nowIso : x.subscribedAt,
       }));
       await render(env, chatId, msgId, f.searchSummary(s, lang), f.searchKeyboard(s, lang), deps);
-      if (v !== "off") return send(env, chatId, t(lang, "subscribed", f.deliveryLabel(v, lang)), deps);
+      if (v === "off") return null;
+      await send(env, chatId, t(lang, "subscribed", f.deliveryLabel(v, lang)), deps);
+      // Show the latest few matches right away, so it's clear what will arrive.
+      if (v !== before) return sendPreview(env, chatId, s, lang, deps);
       return null;
     }
     case "kw": case "price": case "excl": case "ren": case "city":

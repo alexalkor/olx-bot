@@ -70,6 +70,10 @@ Telegram <--webhook--> Cloudflare Worker olx-free-stuff-worker --GET--> www.olx.
   outside fetches per run, identical searches share one OLX fetch, instant
   searches write KV only when something new is sent. Fine for Alex + a
   handful of friends; at ~20+ active instant users move to Workers Paid ($5).
+  v3.4.1 put `lastCron` on /health. v3.5 (2026-12-04): "real items only" reads
+  context (`junkReason` in `cloudflare/lib/filter.js`, checked against ~470
+  real OLX titles), prices get ~100 zł / 5% slack, and turning alerts on
+  sends the 3 latest matches right away.
   `/health` shows the live version.
 - The old freshness watchdog and scraper scheduled tasks no longer exist
   (checked 2026-11-25).

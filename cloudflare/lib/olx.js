@@ -16,6 +16,7 @@
 //  - /api/v1/geo-encoder/cities/<id>/districts/          -> districts
 
 import { filterParams } from "./filters.js";
+import { priceBounds } from "./filter.js";
 
 export const OLX = "https://www.olx.pl";
 export const OLX_HEADERS = {
@@ -57,8 +58,10 @@ export function buildOffersUrl(search, { offset = 0, limit = 50 } = {}) {
   }
   if (search.freeOnly) p.set("filter_enum_price[0]", "free");
   else {
-    if (search.priceFrom != null) p.set("filter_float_price:from", String(search.priceFrom));
-    if (search.priceTo != null) p.set("filter_float_price:to", String(search.priceTo));
+    // A little wider than asked (see priceSlack in filter.js).
+    const b = priceBounds(search);
+    if (b.from != null && b.from > 0) p.set("filter_float_price:from", String(b.from));
+    if (b.to != null) p.set("filter_float_price:to", String(b.to));
   }
   for (const [k, v] of filterParams(search.filters)) p.set(k, v);
   return `/api/v1/offers/?${p.toString()}`;

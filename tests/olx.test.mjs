@@ -13,7 +13,7 @@ test("url carries query, category, city, one district, price", () => {
   assert.equal(q.get("category_id"), "99");
   assert.equal(q.get("city_id"), "17871");
   assert.equal(q.get("district_id"), "353");
-  assert.equal(q.get("filter_float_price:to"), "1500");
+  assert.equal(q.get("filter_float_price:to"), "1600"); // +100 zł slack
   assert.equal(q.get("filter_float_price:from"), null);
 });
 test("several districts: city only (filtered locally); free uses enum filter, no prices", () => {

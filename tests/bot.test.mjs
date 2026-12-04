@@ -128,7 +128,7 @@ test("instant delivery can be picked from the menu", async () => {
   assert.match(kb, /dv:instant/);
   await run(cb(`s:${s.id}:dv:instant`));
   assert.equal((await st.getSearch(kv, 42, s.id)).delivery, "instant");
-  assert.match(net.tg.at(-1).body.text, /instantly/);
+  assert.ok(net.tg.some((c) => /Done — new listings: ⚡ instantly/.test(c.body.text || "")));
 });
 
 test("districts toggle and city lookup", async () => {
@@ -296,4 +296,21 @@ test("filters screen: rooms, then location, then parking; location Back returns 
   assert.match(texts3[2], /Parking/);
   await run(cb(`s:${s.id}:loc`));
   assert.equal(kbOf(net).at(-1).callback_data, `s:${s.id}:flt`);
+});
+
+test("turning alerts on sends the latest 3 matches right away, once", async () => {
+  const { run, kv, net } = setup();
+  await run(cb("m:new"));
+  const [s] = await st.getSearches(kv, 42);
+  await st.updateSearch(kv, 42, s.id, (x) => ({ ...x, realItemsOnly: false }));
+  net.tg.length = 0;
+  await run(cb(`s:${s.id}:dv:instant`));
+  const photos = () => net.tg.filter((c) => c.method === "sendPhoto" || (c.method === "sendMessage" && c.body.reply_markup?.inline_keyboard?.[0]?.[0]?.url));
+  assert.ok(net.tg.some((c) => /latest matching listings/.test(c.body.text || "")));
+  assert.equal(photos().length, 3);
+  assert.equal((await st.getSeen(kv, 42, s.id)).length, 3);
+  // choosing the same frequency again doesn't repeat it
+  net.tg.length = 0;
+  await run(cb(`s:${s.id}:dv:instant`));
+  assert.equal(photos().length, 0);
 });

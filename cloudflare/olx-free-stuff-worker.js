@@ -45,7 +45,7 @@ import { handleUpdate, send, tg } from "./lib/bot.js";
 import { runCron } from "./lib/cron.js";
 import { OLX_HEADERS } from "./lib/olx.js";
 
-const VERSION = "v3.4.0-instant";
+const VERSION = "v3.4.1-heartbeat";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -65,7 +65,10 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (path === "/health") return json({ ok: true, version: VERSION });
+    if (path === "/health") {
+      const lastCron = env.OFFERS_KV ? await env.OFFERS_KV.get("cron:last", { type: "json" }).catch(() => null) : null;
+      return json({ ok: true, version: VERSION, lastCron });
+    }
 
     if (path === "/webhook" && request.method === "POST") {
       if (!env.WEBHOOK_SECRET || request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {

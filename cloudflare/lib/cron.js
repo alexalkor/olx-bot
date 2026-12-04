@@ -19,6 +19,7 @@ import { escapeHtml, searchTitle } from "./format.js";
 export const MAX_OLX_PER_RUN = 30;
 export const SUBREQ_BUDGET = 45; // free plan allows 50; keep a margin
 export const BATCH_MAX = 10;
+export const HEARTBEAT_MIN = 30;
 export const ALERT_AFTER_FAILS = 10; // ~30 minutes of failing runs
 export const COMMANDS_VERSION = "v3.0";
 
@@ -53,7 +54,7 @@ export async function runCron(env, deps0) {
   }
 
   const cache = new Map(); // OLX URL -> result, shared by identical searches
-  let calls = 0, ok = 0, failed = 0, sent = 0, checked = 0, full = false;
+  let calls = 0, ok = 0, failed = 0, sent = 0, checked = 0, instant = 0, full = false;
   for (const [chatId, ids] of byChat) {
     if (full) break;
     const searches = await st.getSearches(kv, chatId);
@@ -73,6 +74,7 @@ export async function runCron(env, deps0) {
       }
       if (!r.ok) continue;
       checked++;
+      if (s.delivery === "instant") instant++;
       const seen = await st.getSeen(kv, chatId, s.id);
       const fresh = selectNew(r.offers, seen, s, { since: s.subscribedAt || s.createdAt });
       if (fresh.length) {
@@ -119,5 +121,11 @@ export async function runCron(env, deps0) {
       await st.setHealth(kv, { ...h, fails, lastFail: now.toISOString(), alerted });
     }
   }
-  return { checked, olxCalls: calls, ok, failed, sent, subrequests: used };
+  const result = { checked, instant, olxCalls: calls, ok, failed, sent, subrequests: used };
+  // Heartbeat for /health, at most every 30 minutes (≤48 KV writes a day).
+  const last = await st.getHeartbeat(kv);
+  if (!last || now - Date.parse(last.at) >= HEARTBEAT_MIN * 60000) {
+    await st.setHeartbeat(kv, { at: now.toISOString(), ...result });
+  }
+  return result;
 }

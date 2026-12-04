@@ -19,7 +19,7 @@ export function searchTitle(s, lang) {
 }
 
 export function deliveryLabel(d, lang) {
-  return t(lang, { "1h": "d_1h", "3h": "d_3h", daily: "d_daily" }[d] || "d_off");
+  return t(lang, { instant: "d_instant", "1h": "d_1h", "3h": "d_3h", daily: "d_daily" }[d] || "d_off");
 }
 
 export function priceLabel(s, lang) {
@@ -117,6 +117,7 @@ export function deliveryKeyboard(s, lang) {
   const mark = (v) => (s.delivery === v ? "• " : "");
   return {
     inline_keyboard: [
+      [btn(mark("instant") + t(lang, "d_instant"), p + "instant")],
       [btn(mark("1h") + t(lang, "d_1h"), p + "1h"), btn(mark("3h") + t(lang, "d_3h"), p + "3h")],
       [btn(mark("daily") + t(lang, "d_daily"), p + "daily"), btn(mark("off") + t(lang, "d_off"), p + "off")],
       [btn(t(lang, "b_back"), `s:${s.id}:open`)],

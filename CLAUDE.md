@@ -8,7 +8,7 @@ plain language on purpose — the owner (Alex) is not a developer.
 A Telegram bot (`@olxsmartbot`) that is "OLX search inside Telegram":
 each person saves searches (category, keywords, location, price / free only,
 "real items only" junk filter, excluded words), refreshes them with one tap,
-and can subscribe (hourly / every 3h / daily 9:00) to get new listings sent
+and can subscribe (⚡ instant ~3 min / hourly / every 3h / daily 9:00) to get new listings sent
 automatically. Menus in 6 languages (EN, PL, RU, BE, UK, DE); listings are
 shown as posted (Polish). Personal use for now — no paid tier.
 
@@ -20,7 +20,7 @@ ready-made search.
 
 ```
 Telegram <--webhook--> Cloudflare Worker olx-free-stuff-worker --GET--> www.olx.pl/api/v1 (public JSON)
-                           | hourly cron "7 * * * *"
+                           | cron every 3 min "*/3 * * * *"
                            v
                        Workers KV (OFFERS_KV): searches, sent ids, language
 ```
@@ -55,7 +55,7 @@ Telegram <--webhook--> Cloudflare Worker olx-free-stuff-worker --GET--> www.olx.
   (the Worker's own cron now alerts `ADMIN_CHAT_ID` if OLX stops answering).
   Ask Alex before changing either task.
 
-## Current status (2026-11-15)
+## Current status (2026-12-04)
 
 - v3 is live since 2026-11-16 (PR #4) and Alex has tested it in Telegram.
   v3.1 added `/admin/olx-get` (PR #5); v3.2 made the category menu follow
@@ -64,9 +64,15 @@ Telegram <--webhook--> Cloudflare Worker olx-free-stuff-worker --GET--> www.olx.
   catalog — refresh with `scripts/update-filters.mjs` (instructions inside) —
   and slimmed the search screen to 8 buttons: Category, Keywords, ⚙️ Filters
   (holds 📍 Location + category filters), Price, alerts, "⋯ More" (rare ones).
+  v3.4 (2026-12-04) added "⚡ instant" alerts: the cron runs every 3 minutes
+  (one trigger), instant searches are checked every tick, hourly/3h/daily
+  ones only when due. Free-plan guards in `cloudflare/lib/cron.js`: ≤45
+  outside fetches per run, identical searches share one OLX fetch, instant
+  searches write KV only when something new is sent. Fine for Alex + a
+  handful of friends; at ~20+ active instant users move to Workers Paid ($5).
   `/health` shows the live version.
-- The freshness watchdog is still enabled. Alex wants it disabled only after
-  he's confirmed the hourly subscriptions work.
+- The old freshness watchdog and scraper scheduled tasks no longer exist
+  (checked 2026-11-25).
 
 ## Rules for future sessions
 

@@ -9,6 +9,8 @@ keep_vars = true
 binding = "OFFERS_KV"
 id = "d3d465889d804bee80280fccdd8ef67c"
 
-# Hourly subscription check (minute 7, UTC). See cloudflare/lib/cron.js.
+# Subscription check every 3 minutes (one trigger; the free plan allows 5 per
+# account). "Instant" searches run on every tick, hourly/3h/daily ones only
+# when due. See cloudflare/lib/cron.js.
 [triggers]
-crons = ["7 * * * *"]
+crons = ["*/3 * * * *"]

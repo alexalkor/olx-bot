@@ -319,7 +319,7 @@ async function handleSearchAction(env, chatId, msgId, searchId, action, arg, lan
     case "deliv":
       return render(env, chatId, msgId, `${f.searchSummary(s, lang)}\n\n${t(lang, "pick_deliv")}`, f.deliveryKeyboard(s, lang), deps);
     case "dv": {
-      const v = ["off", "1h", "3h", "daily"].includes(arg) ? arg : "off";
+      const v = ["off", "instant", "1h", "3h", "daily"].includes(arg) ? arg : "off";
       const nowIso = deps.now().toISOString();
       await upd((x) => ({
         ...x,

@@ -4,6 +4,7 @@
 //   draft:<chatId>               -> { searchId, awaiting }  (1-day TTL)
 //   subs                         -> ["<chatId>:<searchId>", ...] with delivery != off
 //   health                       -> { fails, lastOk, lastFail, alerted }
+//   cron:last                    -> last cron run summary (for /health)
 //   lang:<chatId>                -> "en" | "pl" | ...  (unchanged from v2)
 
 export const MAX_SEARCHES = 10;
@@ -114,6 +115,14 @@ export async function getHealth(kv) {
 }
 export async function setHealth(kv, h) {
   await kv.put("health", JSON.stringify(h));
+}
+
+// Last cron run summary, shown on /health (written at most every 30 min).
+export async function getHeartbeat(kv) {
+  return kv.get("cron:last", { type: "json" });
+}
+export async function setHeartbeat(kv, h) {
+  await kv.put("cron:last", JSON.stringify(h));
 }
 
 export async function getLang(kv, chatId) {

@@ -4,8 +4,8 @@ OLX search inside Telegram. Each person saves their own searches —
 category, keywords, location (city / districts / whole Poland), price or
 "free only", a **"real items only"** switch that hides parts, broken items and
 repair services, and their own excluded words — then either refreshes a search
-with one tap (**📬 Show what's listed now**) or subscribes to it (every hour,
-every 3 hours, or daily at 9:00) and gets new listings delivered as they appear.
+with one tap (**📬 Show what's listed now**) or subscribes to it (⚡ instantly — checked every
+~3 minutes — or every hour, every 3 hours, or daily at 9:00) and gets new listings delivered as they appear.
 The category menu is OLX's own live category tree, to any depth
 (Elektronika › Komputery › Laptopy › Lenovo), with listing counts.
 A ready-made **"Free stuff — Warsaw"** search keeps the bot's original purpose.
@@ -18,7 +18,7 @@ are shown as posted on OLX (Polish).
 
 ```
 Telegram  <--webhook-->  Cloudflare Worker (olx-free-stuff-worker)  --GET-->  OLX public JSON feed
-                               |   ^ hourly cron (minute 7)                  (www.olx.pl/api/v1)
+                               |   ^ cron every 3 minutes                    (www.olx.pl/api/v1)
                                v
                           Workers KV: saved searches, ids already sent, language
 ```
@@ -32,7 +32,11 @@ Telegram  <--webhook-->  Cloudflare Worker (olx-free-stuff-worker)  --GET-->  OL
 - "New" means posted after you subscribed. OLX's own "newest" order is really
   "most recently refreshed" with paid ads on top, so the bot sorts by the
   real posting time itself.
-- If OLX refuses the hourly check 3 times in a row, `ADMIN_CHAT_ID` gets one
+- Free-plan budget per 3-minute run: at most 45 outside fetches (OLX +
+  Telegram; the limit is 50), identical searches share one OLX fetch, and
+  "instant" searches write to KV only when something new was sent (the free
+  plan allows 1,000 writes a day).
+- If OLX refuses 10 checks in a row (~30 min), `ADMIN_CHAT_ID` gets one
   Telegram alert, and another when it recovers.
 
 Code: [`cloudflare/olx-free-stuff-worker.js`](cloudflare/olx-free-stuff-worker.js)
@@ -62,7 +66,7 @@ Cloudflare settings this Worker needs:
 | `GET /admin/set-webhook` | `X-Secret` header or `?secret=` | register the webhook with Telegram |
 | `GET /admin/webhook-info` | same | Telegram `getWebhookInfo` |
 | `POST /admin/alert` | same | send `{ "message": "…" }` to `ADMIN_CHAT_ID` |
-| `GET/POST /admin/run-cron` | same | run the hourly subscription check now |
+| `GET/POST /admin/run-cron` | same | run the subscription check now |
 | `GET /admin/olx-get?path=/…` | same | read-only GET of a public www.olx.pl page/API (for debugging; OLX blocks most other cloud machines) |
 
 The old `GET/POST /offers` endpoints (scraper ingest) and the GitHub backup to

@@ -119,6 +119,18 @@ test("ready-made free search, delivery subscribe sets subs index", async () => {
   assert.deepEqual(await st.getSubs(kv), [`42:${s.id}`]);
 });
 
+test("instant delivery can be picked from the menu", async () => {
+  const { run, kv, net } = setup();
+  await run(cb("m:free"));
+  const [s] = await st.getSearches(kv, 42);
+  await run(cb(`s:${s.id}:deliv`));
+  const kb = JSON.stringify(net.tg.at(-1).body.reply_markup);
+  assert.match(kb, /dv:instant/);
+  await run(cb(`s:${s.id}:dv:instant`));
+  assert.equal((await st.getSearch(kv, 42, s.id)).delivery, "instant");
+  assert.match(net.tg.at(-1).body.text, /instantly/);
+});
+
 test("districts toggle and city lookup", async () => {
   const { run, net, kv } = setup();
   await run(msg("/new"));

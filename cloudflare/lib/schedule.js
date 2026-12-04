@@ -1,4 +1,5 @@
-// When is a subscribed search due? The cron runs hourly at minute 7.
+// When is a subscribed search due? The cron runs every 3 minutes.
+// "instant" is due on every run; the others keep their own spacing.
 
 const TZ = "Europe/Warsaw";
 
@@ -17,6 +18,7 @@ export function isDue(search, now) {
   const last = search.lastRunAt ? Date.parse(search.lastRunAt) : null;
   const mins = last == null ? Infinity : (now.getTime() - last) / 60000;
   switch (search.delivery) {
+    case "instant": return true;
     case "1h": return mins >= 55;
     case "3h": return mins >= 175;
     case "daily":

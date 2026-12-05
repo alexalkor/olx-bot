@@ -98,10 +98,13 @@ export function mainMenu(lang) {
 }
 
 export function listKeyboard(searches, lang) {
+  // One row per search: open it, or 🗑 delete it (asks to confirm first).
   const rows = searches.map((s) => [
-    btn(`${s.delivery && s.delivery !== "off" ? "🔔" : "🔕"} ${searchTitle(s, lang)}`.slice(0, 60), `s:${s.id}:open`),
+    btn(`${s.delivery && s.delivery !== "off" ? "🔔" : "🔕"} ${searchTitle(s, lang)}`.slice(0, 50), `s:${s.id}:open`),
+    btn("🗑", `s:${s.id}:del`),
   ]);
-  rows.push([btn(t(lang, "btn_new"), "m:new"), btn(t(lang, "b_back"), "m:menu")]);
+  rows.push([btn(t(lang, "btn_new"), "m:new"), btn(t(lang, "b_menu"), "m:menu")]);
+  if (searches.length > 1) rows.push([btn(t(lang, "b_clear_all"), "m:clear")]);
   return { inline_keyboard: rows };
 }
 
@@ -246,6 +249,16 @@ export function offerCaption(o, lang, now) {
   return parts.join("\n").slice(0, 1024);
 }
 
+// "☰ Menu" sits on every listing, so the menu is one tap away even when a
+// batch of alerts has pushed it far up the chat.
 export function offerKeyboard(o, lang) {
-  return { inline_keyboard: [[{ text: t(lang, "b_open"), url: o.url }]] };
+  return { inline_keyboard: [[{ text: t(lang, "b_open"), url: o.url }, btn(t(lang, "b_menu"), "m:menu")]] };
+}
+
+export function menuRowKeyboard(lang, extra = []) {
+  return { inline_keyboard: [...extra, [btn(t(lang, "b_menu"), "m:menu"), btn(t(lang, "btn_list"), "m:list")]] };
+}
+
+export function confirmClearKeyboard(lang) {
+  return { inline_keyboard: [[btn(t(lang, "b_yes_clear"), "m:clearok"), btn(t(lang, "b_back"), "m:list")]] };
 }

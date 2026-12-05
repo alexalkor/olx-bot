@@ -87,6 +87,12 @@ export async function deleteSearch(kv, chatId, searchId) {
   await kv.delete(`seen:${chatId}:${searchId}`);
 }
 
+export async function deleteAllSearches(kv, chatId) {
+  const list = await getSearches(kv, chatId);
+  await saveSearches(kv, chatId, []);
+  for (const s of list) await kv.delete(`seen:${chatId}:${s.id}`);
+}
+
 export async function getSeen(kv, chatId, searchId) {
   return (await kv.get(`seen:${chatId}:${searchId}`, { type: "json" })) || [];
 }

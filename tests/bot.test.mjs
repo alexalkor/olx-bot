@@ -314,3 +314,27 @@ test("turning alerts on sends the latest 3 matches right away, once", async () =
   await run(cb(`s:${s.id}:dv:instant`));
   assert.equal(photos().length, 0);
 });
+
+test("list has a 🗑 per search and 'clear all' (after confirming) removes everything", async () => {
+  const { run, net, kv } = setup();
+  await run(msg("/new")); await run(msg("/new"));
+  const list = await st.getSearches(kv, 42);
+  await st.addSeen(kv, 42, list[0].id, [1]);
+  await run(msg("/searches"));
+  const kb = net.tg.at(-1).body.reply_markup.inline_keyboard;
+  assert.ok(kb[0].some((b) => b.callback_data === `s:${list[0].id}:del`));
+  assert.ok(kb.flat().some((b) => b.callback_data === "m:clear"));
+  await run(cb("m:clear"));
+  assert.match(texts(net).at(-1), /Delete ALL/);
+  assert.equal((await st.getSearches(kv, 42)).length, 2); // not yet
+  await run(cb("m:clearok"));
+  assert.equal((await st.getSearches(kv, 42)).length, 0);
+  assert.equal((await st.getSeen(kv, 42, list[0].id)).length, 0);
+  assert.deepEqual(await st.getSubs(kv), []);
+});
+
+test("every listing carries a Menu button", async () => {
+  const f = await import("../cloudflare/lib/format.js");
+  const kb = f.offerKeyboard({ url: "https://x" }, "en");
+  assert.ok(kb.inline_keyboard[0].some((b) => b.callback_data === "m:menu"));
+});

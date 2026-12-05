@@ -396,7 +396,8 @@ export async function handleUpdate(update, env, deps = defaultDeps()) {
     if (!cmd && Object.values(I18N).some((d) => d.b_menu === text)) {
       await st.clearDraft(kv, chatId);
       await showMain(env, chatId, lang, deps);
-      return ensureMenuButton(env, chatId, lang, deps);
+      // Tapping the old button always removes it, whatever was sent before.
+      return send(env, chatId, "👌", deps, { reply_markup: f.menuRowKeyboard(), disable_notification: true });
     }
     if (cmd === "/language") return send(env, chatId, "🌐", deps, { reply_markup: f.langKeyboard() });
     if (cmd === "/help") return send(env, chatId, t(lang, "help"), deps, { reply_markup: f.mainMenu(lang) });

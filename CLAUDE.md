@@ -8,7 +8,7 @@ plain language on purpose — the owner (Alex) is not a developer.
 A Telegram bot (`@olxsmartbot`) that is "OLX search inside Telegram":
 each person saves searches (category, keywords, location, price / free only,
 "real items only" junk filter, excluded words), refreshes them with one tap,
-and can subscribe (⚡ instant ~3 min / hourly / every 3h / daily 9:00) to get new listings sent
+and can subscribe (⚡ instant ~2 min / hourly / every 3h / daily 9:00) to get new listings sent
 automatically. Menus in 6 languages (EN, PL, RU, BE, UK, DE); listings are
 shown as posted (Polish). Personal use for now — no paid tier.
 
@@ -20,7 +20,7 @@ ready-made search.
 
 ```
 Telegram <--webhook--> Cloudflare Worker olx-free-stuff-worker --GET--> www.olx.pl/api/v1 (public JSON)
-                           | cron every 3 min "*/3 * * * *"
+                           | cron every 2 min "*/2 * * * *"
                            v
                        Workers KV (OFFERS_KV): searches, sent ids, language
 ```

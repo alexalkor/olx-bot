@@ -46,9 +46,10 @@ export const SERVICE_START = [
   "uslugi", "skup", "skupuje", "kupie", "kupimy", "odkupie", "zamienie", "zamiana",
   "szukam", "poszukuje", "wynajme", "wynajem", "wypozycz", "przerobka", "modyfikacja",
 ];
-// ...or has one of these as a whole word anywhere in the title.
+// ...or has one of these as a whole word anywhere in the title. "skup" is only
+// checked at the start: "Xbox Series S ... Skup/Sprzedaż" is a real sale.
 export const SERVICE_WORDS = [
-  "kupie", "odkupie", "skupuje", "skup", "naprawa", "naprawy", "serwis", "usluga", "uslugi", "szukam",
+  "kupie", "odkupie", "skupuje", "naprawa", "naprawy", "serwis", "usluga", "uslugi", "szukam",
 ];
 // Broken items, in the title. Ignored when negated ("bez uszkodzeń",
 // "nieuszkodzony", "nie pęknięty").
@@ -123,7 +124,8 @@ export function junkReason(offer) {
   for (const s of SERVICE_START) if (head.startsWith(s + " ") || head === s) return `service:${s}`;
   for (const s of SERVICE_WORDS) if (title.includes(` ${s} `)) return `service:${s}`;
   for (const s of BROKEN_TITLE) if (hasPositive(title, s)) return `broken:${s}`;
-  const desc = words(offer.description || "");
+  // "rozebrany na części pierwsze" = taken apart for cleaning, not "for parts".
+  const desc = words(offer.description || "").replace(/ na czesci pierwsz\w*/g, " ");
   for (const s of BROKEN_DESC) if (hasPositive(desc, s)) return `broken-desc:${s}`;
   return null;
 }

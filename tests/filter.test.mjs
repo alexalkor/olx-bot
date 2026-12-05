@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesSearch, selectNew, FREE_STUFF_EXCLUDES } from "../cloudflare/lib/filter.js";
+import { matchesSearch, selectNew, junkReason, FREE_STUFF_EXCLUDES } from "../cloudflare/lib/filter.js";
 
 const o = (id, title, extra = {}) => ({ id, title, description: "", createdAt: "2026-11-15T10:00:00Z", priceValue: 1000, isFree: false, ...extra });
 
@@ -105,4 +105,14 @@ test("real items only reads context, not single words", () => {
     "Szukam laptopa gamingowego do 500 zł",
   ]) assert.equal(real(t), false, t);
   assert.equal(real("Konsola PS5", "Konsola nie włącza się, do naprawy"), false);
+});
+
+test("real sales mentioning skup or 'części pierwsze' stay; buy requests and shops starting with skup go", () => {
+  assert.equal(junkReason({ title: "Xbox Series S 512GB, Skup/Sprzedaż", description: "" }), null);
+  assert.equal(junkReason({ title: "Pad Xbox Series X - Skup Sprzedaż", description: "" }), null);
+  assert.equal(junkReason({ title: "Kontroler DualSense po serwisie", description: "Rozebrany na części pierwsze, wyczyszczony, w pełni sprawny" }), null);
+  assert.ok(junkReason({ title: "Skup konsol PS5 Xbox", description: "" }));
+  assert.ok(junkReason({ title: "Kupię PS5", description: "" }));
+  assert.ok(junkReason({ title: "Szukam Xbox Series S", description: "" }));
+  assert.ok(junkReason({ title: "Xbox One do naprawy", description: "" }));
 });

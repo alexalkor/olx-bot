@@ -118,7 +118,7 @@ export function listText(searches, lang) {
 export function listKeyboard(searches, lang) {
   // One row per search: open it, or 🗑 delete it (asks to confirm first).
   const rows = searches.map((s) => [
-    btn(`${bell(s)} ${searchDetail(s, lang)}`.slice(0, 60), `s:${s.id}:open`),
+    btn(`${bell(s)} ${searchTitle(s, lang)}`.slice(0, 50), `s:${s.id}:open`),
     btn("🗑", `s:${s.id}:del`),
   ]);
   rows.push([btn(t(lang, "btn_new"), "m:new"), btn(t(lang, "b_menu"), "m:menu")]);

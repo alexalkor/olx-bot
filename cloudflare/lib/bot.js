@@ -86,7 +86,7 @@ async function showMain(env, chatId, lang, deps, msgId) {
 
 async function showList(env, chatId, lang, deps, msgId) {
   const list = await st.getSearches(env.OFFERS_KV, chatId);
-  const text = t(lang, "list_title") + "\n\n" + (list.length ? f.listText(list, lang) : t(lang, "list_empty"));
+  const text = t(lang, "list_title") + "\n\n" + (list.length ? "" : t(lang, "list_empty"));
   return render(env, chatId, msgId, text.trim(), f.listKeyboard(list, lang), deps);
 }
 

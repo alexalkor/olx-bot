@@ -253,10 +253,10 @@ export function offerKeyboard(o, lang) {
   return { inline_keyboard: [[{ text: t(lang, "b_open"), url: o.url }]] };
 }
 
-// Permanent "☰ Menu" button next to the message box (Telegram reply keyboard).
-// Tapping it sends the button's text, which the bot answers with the main menu.
-export function menuRowKeyboard(lang) {
-  return { keyboard: [[{ text: t(lang, "b_menu") }]], resize_keyboard: true, is_persistent: true };
+// Removes the old "☰ Menu" keyboard under the message box, so Telegram's own
+// blue Menu button (the bot's command list) shows again.
+export function menuRowKeyboard() {
+  return { remove_keyboard: true };
 }
 
 export function confirmClearKeyboard(lang) {

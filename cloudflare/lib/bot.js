@@ -71,11 +71,12 @@ export function parsePrice(text) {
 // Screens
 // ---------------------------------------------------------------------------
 
-// The permanent Menu button is set once per chat (and again with every alert).
+// Telegram's own blue Menu button lists the bot's commands. A v3.7 chat may
+// still show our "☰ Menu" keyboard, which hides it: remove that once.
 async function ensureMenuButton(env, chatId, lang, deps) {
-  const key = `kb:${chatId}:${lang}`;
+  const key = `kbx:${chatId}`;
   if (await env.OFFERS_KV.get(key)) return;
-  await send(env, chatId, "👇", deps, { reply_markup: f.menuRowKeyboard(lang), disable_notification: true });
+  await send(env, chatId, "👌", deps, { reply_markup: f.menuRowKeyboard(), disable_notification: true });
   await env.OFFERS_KV.put(key, "1");
 }
 
@@ -391,7 +392,7 @@ export async function handleUpdate(update, env, deps = defaultDeps()) {
       await showMain(env, chatId, lang, deps);
       return ensureMenuButton(env, chatId, lang, deps);
     }
-    // The permanent "☰ Menu" button sends its own label as text.
+    // The old "☰ Menu" keyboard button (v3.7) sends its label as text.
     if (!cmd && Object.values(I18N).some((d) => d.b_menu === text)) {
       await st.clearDraft(kv, chatId);
       await showMain(env, chatId, lang, deps);

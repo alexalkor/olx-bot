@@ -35,7 +35,7 @@ test("first /start asks for language; later /start shows menu", async () => {
   await run(cb("l:pl"));
   assert.equal(await kv.get("lang:42"), "pl");
   await run(msg("/start"));
-  assert.match(texts(net).at(-1), /Wyszukiwanie OLX/);
+  assert.ok(texts(net).some((x) => /Wyszukiwanie OLX/.test(x)));
 });
 
 test("/new creates a search; keywords prompt then answer sets the query", async () => {
@@ -333,8 +333,13 @@ test("list has a 🗑 per search and 'clear all' (after confirming) removes ever
   assert.deepEqual(await st.getSubs(kv), []);
 });
 
-test("every listing carries a Menu button", async () => {
+test("listings stay plain; the ☰ Menu text button opens the menu and installs the permanent button", async () => {
   const f = await import("../cloudflare/lib/format.js");
-  const kb = f.offerKeyboard({ url: "https://x" }, "en");
-  assert.ok(kb.inline_keyboard[0].some((b) => b.callback_data === "m:menu"));
+  assert.equal(f.offerKeyboard({ url: "https://x" }, "en").inline_keyboard[0].length, 1);
+  const { run, net } = setup();
+  await run(msg("☰ Menu"));
+  assert.match(texts(net)[0], /OLX search/);
+  const kb = net.tg.at(-1).body.reply_markup;
+  assert.equal(kb.keyboard[0][0].text, "☰ Menu");
+  assert.equal(kb.is_persistent, true);
 });

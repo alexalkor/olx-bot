@@ -121,8 +121,10 @@ export function listKeyboard(searches, lang) {
     btn(`${bell(s)} ${searchTitle(s, lang)}`.slice(0, 50), `s:${s.id}:open`),
     btn("🗑", `s:${s.id}:del`),
   ]);
-  rows.push([btn(t(lang, "btn_new"), "m:new"), btn(t(lang, "b_menu"), "m:menu")]);
-  if (searches.length > 1) rows.push([btn(t(lang, "b_clear_all"), "m:clear")]);
+  const actions = [btn(t(lang, "btn_new"), "m:new")];
+  if (searches.length > 1) actions.push(btn(t(lang, "b_clear_all"), "m:clear"));
+  rows.push(actions);
+  rows.push([btn(t(lang, "b_menu"), "m:menu")]);
   return { inline_keyboard: rows };
 }
 

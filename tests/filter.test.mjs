@@ -125,3 +125,13 @@ test("searches list shows bell icon and details; delete button stays a bare emoj
   assert.match(txt, /🔕 xbox/);
   assert.equal(listKeyboard(s, "en").inline_keyboard[0][1].text, "🗑");
 });
+
+test("list bottom: New search + Clear all side by side, Menu alone last", () => {
+  const two = [{ id: "a", query: "x" }, { id: "b", query: "y" }];
+  const rows = listKeyboard(two, "en").inline_keyboard;
+  assert.equal(rows.at(-2).length, 2);
+  assert.equal(rows.at(-2)[1].callback_data, "m:clear");
+  assert.deepEqual(rows.at(-1).map((b) => b.callback_data), ["m:menu"]);
+  const one = listKeyboard([two[0]], "en").inline_keyboard;
+  assert.equal(one.at(-2).length, 1);
+});

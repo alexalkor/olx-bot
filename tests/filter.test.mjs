@@ -116,3 +116,12 @@ test("real sales mentioning skup or 'części pierwsze' stay; buy requests and s
   assert.ok(junkReason({ title: "Szukam Xbox Series S", description: "" }));
   assert.ok(junkReason({ title: "Xbox One do naprawy", description: "" }));
 });
+
+import { listText, listKeyboard } from "../cloudflare/lib/format.js";
+test("searches list shows bell icon and details; delete button stays a bare emoji", () => {
+  const s = [{ id: "a", query: "ps5", categoryId: 1, categoryName: "Konsole", priceTo: 1500, delivery: "instant", location: { label: "Warszawa, Mazowieckie" } }, { id: "b", query: "xbox", delivery: "off" }];
+  const txt = listText(s, "en");
+  assert.match(txt, /^🔔 ps5 · Konsole · .*1500.* · Warszawa/);
+  assert.match(txt, /🔕 xbox/);
+  assert.equal(listKeyboard(s, "en").inline_keyboard[0][1].text, "🗑");
+});

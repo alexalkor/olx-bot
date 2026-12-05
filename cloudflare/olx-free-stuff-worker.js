@@ -25,7 +25,7 @@
 //              WEBHOOK_SECRET  Telegram webhook secret_token, and the key for
 //                              /admin/* (X-Secret header or ?secret=)
 //   Variables: ADMIN_CHAT_ID   chat that gets "OLX is refusing the bot" alerts
-//   Cron:      "7 * * * *" — declared in wrangler.toml
+//   Cron:      "*/3 * * * *" (every 3 minutes) — declared in wrangler.toml
 //
 // Endpoints:
 //   GET  /health              -> liveness + version
@@ -45,7 +45,7 @@ import { handleUpdate, send, tg } from "./lib/bot.js";
 import { runCron } from "./lib/cron.js";
 import { OLX_HEADERS } from "./lib/olx.js";
 
-const VERSION = "v3.7.2-native-menu";
+const VERSION = "v3.7.3-cleanup";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });

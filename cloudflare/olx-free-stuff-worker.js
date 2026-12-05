@@ -45,7 +45,7 @@ import { handleUpdate, send, tg } from "./lib/bot.js";
 import { runCron } from "./lib/cron.js";
 import { OLX_HEADERS } from "./lib/olx.js";
 
-const VERSION = "v3.8.0-2min";
+const VERSION = "v3.8.1-list";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });

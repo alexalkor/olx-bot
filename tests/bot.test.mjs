@@ -333,13 +333,12 @@ test("list has a 🗑 per search and 'clear all' (after confirming) removes ever
   assert.deepEqual(await st.getSubs(kv), []);
 });
 
-test("listings stay plain; the ☰ Menu text button opens the menu and installs the permanent button", async () => {
+test("listings stay plain; the ☰ Menu text button opens the menu and removes the old keyboard", async () => {
   const f = await import("../cloudflare/lib/format.js");
   assert.equal(f.offerKeyboard({ url: "https://x" }, "en").inline_keyboard[0].length, 1);
   const { run, net } = setup();
   await run(msg("☰ Menu"));
   assert.match(texts(net)[0], /OLX search/);
   const kb = net.tg.at(-1).body.reply_markup;
-  assert.equal(kb.keyboard[0][0].text, "☰ Menu");
-  assert.equal(kb.is_persistent, true);
+  assert.equal(kb.remove_keyboard, true);
 });

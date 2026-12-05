@@ -85,7 +85,7 @@ test("instant search runs every tick without saving lastRunAt", async () => {
   await run();
   assert.equal(offersSent(net).length, 3);
   const afterFirst = kv.puts;
-  assert.equal(afterFirst - before, 3); // seen ids + first OLX health note + heartbeat
+  assert.equal(afterFirst - before, 4); // seen ids + first OLX health note + heartbeat + commands version (once)
   for (let i = 0; i < 5; i++) { advance(3); await run(); }
   assert.equal(net.olx.length, 6); // checked on every tick
   assert.equal(offersSent(net).length, 3); // nothing sent twice

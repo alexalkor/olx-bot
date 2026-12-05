@@ -21,7 +21,7 @@ export const SUBREQ_BUDGET = 45; // free plan allows 50; keep a margin
 export const BATCH_MAX = 10;
 export const HEARTBEAT_MIN = 30;
 export const ALERT_AFTER_FAILS = 10; // ~30 minutes of failing runs
-export const COMMANDS_VERSION = "v3.0";
+export const COMMANDS_VERSION = "v3.1";
 
 async function ensureCommands(env, deps) {
   const kv = env.OFFERS_KV;
@@ -33,6 +33,8 @@ async function ensureCommands(env, deps) {
     const r = await tg(env, "setMyCommands", { commands: list(lang), language_code: lang }, deps);
     ok = ok && r.ok;
   }
+  // Blue "Menu" button next to the message box = the command list (/start first).
+  ok = ok && (await tg(env, "setChatMenuButton", { menu_button: { type: "commands" } }, deps)).ok;
   if (ok) await kv.put(`cmds:${COMMANDS_VERSION}`, "1");
 }
 
@@ -80,7 +82,7 @@ export async function runCron(env, deps0) {
       if (fresh.length) {
         if (left() < 2) { full = true; break; } // send them next run instead
         if (!lang) lang = (await st.getLang(kv, chatId)) || "en";
-        await send(env, chatId, t(lang, "batch", escapeHtml(searchTitle(s, lang)), fresh.length), deps, { reply_markup: menuRowKeyboard(lang) });
+        await send(env, chatId, t(lang, "batch", escapeHtml(searchTitle(s, lang)), fresh.length), deps, { reply_markup: menuRowKeyboard() });
         const room = Math.min(BATCH_MAX, left() - (fresh.length > BATCH_MAX ? 1 : 0));
         const batch = fresh.slice(0, Math.max(room, 1));
         for (const o of batch) { await sendOffer(env, chatId, o, lang, deps); sent++; }

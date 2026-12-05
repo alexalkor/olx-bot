@@ -5,7 +5,7 @@ category, keywords, location (city / districts / whole Poland), price or
 "free only", a **"real items only"** switch that hides parts, broken items and
 repair services, and their own excluded words — then either refreshes a search
 with one tap (**📬 Show what's listed now**) or subscribes to it (⚡ instantly — checked every
-~3 minutes — or every hour, every 3 hours, or daily at 9:00) and gets new listings delivered as they appear.
+~2 minutes — or every hour, every 3 hours, or daily at 9:00) and gets new listings delivered as they appear.
 The category menu is OLX's own live category tree, to any depth
 (Elektronika › Komputery › Laptopy › Lenovo), with listing counts.
 A ready-made **"Free stuff — Warsaw"** search keeps the bot's original purpose.
@@ -18,7 +18,7 @@ are shown as posted on OLX (Polish).
 
 ```
 Telegram  <--webhook-->  Cloudflare Worker (olx-free-stuff-worker)  --GET-->  OLX public JSON feed
-                               |   ^ cron every 3 minutes                    (www.olx.pl/api/v1)
+                               |   ^ cron every 2 minutes                    (www.olx.pl/api/v1)
                                v
                           Workers KV: saved searches, ids already sent, language
 ```

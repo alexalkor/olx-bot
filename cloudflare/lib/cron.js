@@ -1,4 +1,4 @@
-// Subscription job, run every 3 minutes: check every subscribed search that is
+// Subscription job, run every 2 minutes: check every subscribed search that is
 // due ("instant" = every run, hourly / 3h / daily when their time comes) and
 // send what's new.
 //

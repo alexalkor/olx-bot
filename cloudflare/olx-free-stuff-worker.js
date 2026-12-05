@@ -3,7 +3,7 @@
 // A Telegram bot that is "OLX search inside Telegram": each chat saves its own
 // searches (category, keywords, location, price, junk filters), refreshes them
 // with one tap ("Show what's listed now"), and can subscribe so new matches
-// arrive on their own (instant ~3 min / hourly / every 3h / daily). The Worker asks OLX's public
+// arrive on their own (instant ~2 min / hourly / every 3h / daily). The Worker asks OLX's public
 // JSON feed directly — no scraper, no PC, nothing stored but the searches
 // themselves and the ids of listings already sent. Photos are shown straight
 // from OLX's image servers.
@@ -17,7 +17,7 @@
 //   cloudflare/lib/i18n.js      menu text in 6 languages
 //   cloudflare/lib/format.js    messages and buttons
 //   cloudflare/lib/bot.js       Telegram updates (commands, buttons, answers)
-//   cloudflare/lib/cron.js      subscription check (every 3 min) + OLX health alert
+//   cloudflare/lib/cron.js      subscription check (every 2 min) + OLX health alert
 //
 // Required setup in the Cloudflare dashboard for this Worker:
 //   Bindings:  KV namespace OFFERS_KV (unchanged)
@@ -25,7 +25,7 @@
 //              WEBHOOK_SECRET  Telegram webhook secret_token, and the key for
 //                              /admin/* (X-Secret header or ?secret=)
 //   Variables: ADMIN_CHAT_ID   chat that gets "OLX is refusing the bot" alerts
-//   Cron:      "*/3 * * * *" (every 3 minutes) — declared in wrangler.toml
+//   Cron:      "*/2 * * * *" (every 2 minutes) — declared in wrangler.toml
 //
 // Endpoints:
 //   GET  /health              -> liveness + version
@@ -45,7 +45,7 @@ import { handleUpdate, send, tg } from "./lib/bot.js";
 import { runCron } from "./lib/cron.js";
 import { OLX_HEADERS } from "./lib/olx.js";
 
-const VERSION = "v3.7.3-cleanup";
+const VERSION = "v3.8.0-2min";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });

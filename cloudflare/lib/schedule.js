@@ -1,4 +1,4 @@
-// When is a subscribed search due? The cron runs every 3 minutes.
+// When is a subscribed search due? The cron runs every 2 minutes.
 // "instant" is due on every run; the others keep their own spacing.
 
 const TZ = "Europe/Warsaw";

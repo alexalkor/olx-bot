@@ -97,10 +97,28 @@ export function mainMenu(lang) {
   };
 }
 
+const bell = (s) => (s.delivery && s.delivery !== "off" ? "🔔" : "🔕");
+
+// One line of detail for a search: keywords, category (last part), price, place.
+export function searchDetail(s, lang) {
+  const parts = [];
+  const title = searchTitle(s, lang);
+  parts.push(title);
+  if (s.categoryId && s.categoryName && s.categoryName !== title) parts.push(String(s.categoryName).split(/\s*[>/›]\s*/).pop());
+  if (s.freeOnly || s.priceFrom != null || s.priceTo != null) parts.push(priceLabel(s, lang));
+  const loc = s.location || {};
+  if (loc.label) parts.push(String(loc.label).split(",")[0]);
+  return parts.join(" · ");
+}
+
+export function listText(searches, lang) {
+  return searches.map((s) => `${bell(s)} ${escapeHtml(searchDetail(s, lang))}`).join("\n");
+}
+
 export function listKeyboard(searches, lang) {
   // One row per search: open it, or 🗑 delete it (asks to confirm first).
   const rows = searches.map((s) => [
-    btn(`${s.delivery && s.delivery !== "off" ? "🔔" : "🔕"} ${searchTitle(s, lang)}`.slice(0, 50), `s:${s.id}:open`),
+    btn(`${bell(s)} ${searchDetail(s, lang)}`.slice(0, 60), `s:${s.id}:open`),
     btn("🗑", `s:${s.id}:del`),
   ]);
   rows.push([btn(t(lang, "btn_new"), "m:new"), btn(t(lang, "b_menu"), "m:menu")]);

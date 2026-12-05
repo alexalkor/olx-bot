@@ -249,14 +249,14 @@ export function offerCaption(o, lang, now) {
   return parts.join("\n").slice(0, 1024);
 }
 
-// "☰ Menu" sits on every listing, so the menu is one tap away even when a
-// batch of alerts has pushed it far up the chat.
 export function offerKeyboard(o, lang) {
-  return { inline_keyboard: [[{ text: t(lang, "b_open"), url: o.url }, btn(t(lang, "b_menu"), "m:menu")]] };
+  return { inline_keyboard: [[{ text: t(lang, "b_open"), url: o.url }]] };
 }
 
-export function menuRowKeyboard(lang, extra = []) {
-  return { inline_keyboard: [...extra, [btn(t(lang, "b_menu"), "m:menu"), btn(t(lang, "btn_list"), "m:list")]] };
+// Permanent "☰ Menu" button next to the message box (Telegram reply keyboard).
+// Tapping it sends the button's text, which the bot answers with the main menu.
+export function menuRowKeyboard(lang) {
+  return { keyboard: [[{ text: t(lang, "b_menu") }]], resize_keyboard: true, is_persistent: true };
 }
 
 export function confirmClearKeyboard(lang) {

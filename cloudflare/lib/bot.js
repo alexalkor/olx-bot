@@ -1,5 +1,5 @@
 // Telegram update handling: commands, menu buttons, text answers, "show now".
-import { t, LANG_NAMES } from "./i18n.js";
+import { t, I18N, LANG_NAMES } from "./i18n.js";
 import * as st from "./store.js";
 import * as f from "./format.js";
 import * as fl from "./filters.js";
@@ -70,6 +70,14 @@ export function parsePrice(text) {
 // ---------------------------------------------------------------------------
 // Screens
 // ---------------------------------------------------------------------------
+
+// The permanent Menu button is set once per chat (and again with every alert).
+async function ensureMenuButton(env, chatId, lang, deps) {
+  const key = `kb:${chatId}:${lang}`;
+  if (await env.OFFERS_KV.get(key)) return;
+  await send(env, chatId, "👇", deps, { reply_markup: f.menuRowKeyboard(lang), disable_notification: true });
+  await env.OFFERS_KV.put(key, "1");
+}
 
 async function showMain(env, chatId, lang, deps, msgId) {
   return render(env, chatId, msgId, t(lang, "main"), f.mainMenu(lang), deps);
@@ -380,7 +388,14 @@ export async function handleUpdate(update, env, deps = defaultDeps()) {
     if (cmd) await st.clearDraft(kv, chatId);
     if (cmd === "/start") {
       if (!saved) return send(env, chatId, t("en", "choose_lang"), deps, { reply_markup: f.langKeyboard() });
-      return showMain(env, chatId, lang, deps);
+      await showMain(env, chatId, lang, deps);
+      return ensureMenuButton(env, chatId, lang, deps);
+    }
+    // The permanent "☰ Menu" button sends its own label as text.
+    if (!cmd && Object.values(I18N).some((d) => d.b_menu === text)) {
+      await st.clearDraft(kv, chatId);
+      await showMain(env, chatId, lang, deps);
+      return ensureMenuButton(env, chatId, lang, deps);
     }
     if (cmd === "/language") return send(env, chatId, "🌐", deps, { reply_markup: f.langKeyboard() });
     if (cmd === "/help") return send(env, chatId, t(lang, "help"), deps, { reply_markup: f.mainMenu(lang) });

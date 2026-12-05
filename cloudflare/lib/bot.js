@@ -6,6 +6,7 @@ import * as fl from "./filters.js";
 import { fetchOffers, lookupCity } from "./olx.js";
 import { selectNew, FREE_STUFF_EXCLUDES } from "./filter.js";
 import { getCategoryLevel, getDistricts, FREE_CATEGORY_ID } from "./catalog.js";
+import { diagReport } from "./diag.js";
 import { categoryFilters, pruneFilters, filterName } from "./filters.js";
 
 export const PAGE = 5;
@@ -355,8 +356,7 @@ async function handleSearchAction(env, chatId, msgId, searchId, action, arg, lan
       return render(env, chatId, msgId, `${f.searchSummary(s, lang)}\n\n${t(lang, "confirm_del")}`, f.confirmDeleteKeyboard(s, lang), deps);
     case "delok":
       await st.deleteSearch(kv, chatId, s.id);
-      await render(env, chatId, msgId, t(lang, "deleted"), null, deps);
-      return showList(env, chatId, lang, deps);
+      return showList(env, chatId, lang, deps, msgId);
     default:
       return showSearch(env, chatId, s, lang, deps, msgId);
   }
@@ -384,6 +384,10 @@ export async function handleUpdate(update, env, deps = defaultDeps()) {
     }
     if (cmd === "/language") return send(env, chatId, "🌐", deps, { reply_markup: f.langKeyboard() });
     if (cmd === "/help") return send(env, chatId, t(lang, "help"), deps, { reply_markup: f.mainMenu(lang) });
+    if (cmd === "/diag" && env.ADMIN_CHAT_ID && String(chatId) === String(env.ADMIN_CHAT_ID)) {
+      for (const part of await diagReport(env, chatId, deps)) await send(env, chatId, part.slice(0, 3900), deps);
+      return;
+    }
     if (cmd === "/searches") return showList(env, chatId, lang, deps);
     if (cmd === "/new") return createSearch(env, chatId, lang, deps, {});
     if (cmd) return showMain(env, chatId, lang, deps);
@@ -411,6 +415,16 @@ export async function handleUpdate(update, env, deps = defaultDeps()) {
       return showMain(env, chatId, lang, deps);
     }
     if (data === "m:list") return showList(env, chatId, lang, deps, msgId);
+    if (data === "m:clear") {
+      const n = (await st.getSearches(kv, chatId)).length;
+      if (!n) return showList(env, chatId, lang, deps, msgId);
+      return render(env, chatId, msgId, t(lang, "confirm_clear"), f.confirmClearKeyboard(lang), deps);
+    }
+    if (data === "m:clearok") {
+      await st.deleteAllSearches(kv, chatId);
+      await st.clearDraft(kv, chatId);
+      return render(env, chatId, msgId, t(lang, "cleared"), f.menuRowKeyboard(lang), deps);
+    }
     if (data === "m:new") return createSearch(env, chatId, lang, deps, {}, msgId);
     if (data === "m:free") return createSearch(env, chatId, lang, deps, readyFree(lang), msgId);
     if (data === "m:lang" || data === "menu:lang") return render(env, chatId, msgId, "🌐", f.langKeyboard(), deps);

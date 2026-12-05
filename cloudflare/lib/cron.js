@@ -14,7 +14,7 @@ import { fetchOffers, buildOffersUrl } from "./olx.js";
 import { selectNew } from "./filter.js";
 import { isDue } from "./schedule.js";
 import { send, sendOffer, tg } from "./bot.js";
-import { escapeHtml, searchTitle } from "./format.js";
+import { escapeHtml, searchTitle, menuRowKeyboard } from "./format.js";
 
 export const MAX_OLX_PER_RUN = 30;
 export const SUBREQ_BUDGET = 45; // free plan allows 50; keep a margin
@@ -80,7 +80,7 @@ export async function runCron(env, deps0) {
       if (fresh.length) {
         if (left() < 2) { full = true; break; } // send them next run instead
         if (!lang) lang = (await st.getLang(kv, chatId)) || "en";
-        await send(env, chatId, t(lang, "batch", escapeHtml(searchTitle(s, lang)), fresh.length), deps);
+        await send(env, chatId, t(lang, "batch", escapeHtml(searchTitle(s, lang)), fresh.length), deps, { reply_markup: menuRowKeyboard(lang) });
         const room = Math.min(BATCH_MAX, left() - (fresh.length > BATCH_MAX ? 1 : 0));
         const batch = fresh.slice(0, Math.max(room, 1));
         for (const o of batch) { await sendOffer(env, chatId, o, lang, deps); sent++; }

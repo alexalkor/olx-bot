@@ -43,8 +43,8 @@ Telegram <--webhook--> Cloudflare Worker olx-free-stuff-worker --GET--> www.olx.
   preview copies that share the live KV but never touch the live bot's
   webhook or cron.
 - Design: `docs/superpowers/specs/2026-11-15-olx-search-bot-design.md`.
-- `legacy/` is the old Python/aiogram bot (Railway, decommissioned) — reference
-  only, kept under `legacy/` so Workers Builds doesn't try to pip-install it.
+- The old Python bot, scraper task and offers snapshot were deleted from the
+  repo on 2026-12-05 (still in git history before that date).
 
 ### Scheduled tasks (not in git)
 

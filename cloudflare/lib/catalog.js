@@ -3,7 +3,6 @@
 // "facets" for one category at a time and cached in KV for a day.
 import { fetchCategoryFacets, fetchDistricts } from "./olx.js";
 
-export const WARSAW_CITY_ID = 17871;
 export const FREE_CATEGORY_ID = 1151; // "Oddam za darmo" page (friendly-link)
 const DAY = 86400;
 const WEEK = 7 * DAY;

@@ -107,7 +107,6 @@ const en = {
   p_exchange: "Exchange",
   p_neg: "negotiable",
   help: "/start — main menu\n/searches — your saved searches\n/new — new search\n/language — change language\n/help — this message\n\nTip: «Real items only» hides parts, broken items and repair services.",
-  menu_hint: "Pick an option:",
 };
 
 const pl = {
@@ -214,7 +213,6 @@ const pl = {
   p_exchange: "Zamienię",
   p_neg: "do negocjacji",
   help: "/start — menu główne\n/searches — zapisane wyszukiwania\n/new — nowe wyszukiwanie\n/language — zmień język\n/help — ta wiadomość\n\nWskazówka: «Tylko prawdziwe przedmioty» ukrywa części, uszkodzone rzeczy i usługi naprawy.",
-  menu_hint: "Wybierz opcję:",
 };
 
 const ru = {
@@ -321,7 +319,6 @@ const ru = {
   p_exchange: "Обмен",
   p_neg: "торг",
   help: "/start — главное меню\n/searches — сохранённые поиски\n/new — новый поиск\n/language — сменить язык\n/help — это сообщение\n\nСовет: «Только настоящие вещи» скрывает запчасти, сломанные вещи и услуги ремонта.",
-  menu_hint: "Выберите действие:",
 };
 
 const be = {
@@ -428,7 +425,6 @@ const be = {
   p_exchange: "Абмен",
   p_neg: "торг",
   help: "/start — галоўнае меню\n/searches — захаваныя пошукі\n/new — новы пошук\n/language — змяніць мову\n/help — гэта паведамленне\n\nПарада: «Толькі сапраўдныя рэчы» хавае запчасткі, зламаныя рэчы і паслугі рамонту.",
-  menu_hint: "Абярыце дзеянне:",
 };
 
 const uk = {
@@ -535,7 +531,6 @@ const uk = {
   p_exchange: "Обмін",
   p_neg: "торг",
   help: "/start — головне меню\n/searches — збережені пошуки\n/new — новий пошук\n/language — змінити мову\n/help — це повідомлення\n\nПорада: «Лише справжні речі» приховує запчастини, зламані речі та послуги ремонту.",
-  menu_hint: "Оберіть дію:",
 };
 
 const de = {
@@ -642,7 +637,6 @@ const de = {
   p_exchange: "Tausch",
   p_neg: "VB",
   help: "/start — Hauptmenü\n/searches — gespeicherte Suchen\n/new — neue Suche\n/language — Sprache ändern\n/help — diese Nachricht\n\nTipp: «Nur echte Artikel» blendet Ersatzteile, defekte Sachen und Reparaturdienste aus.",
-  menu_hint: "Wähle eine Option:",
 };
 
 export const I18N = { en, pl, ru, be, uk, de };

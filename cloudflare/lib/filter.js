@@ -61,9 +61,6 @@ export const BROKEN_TITLE = [
 export const BROKEN_DESC = [
   "na czesci", "do naprawy", "nie wlacza sie", "nie uruchamia sie", "nie dziala", "zablokowany na icloud", "blokada icloud",
 ];
-// Kept for older code paths and tests.
-export const JUNK_TITLE_STEMS = [...PART_START, ...SERVICE_WORDS, ...BROKEN_TITLE];
-export const JUNK_ANYWHERE_STEMS = BROKEN_DESC;
 // The old free-stuff scraper's exclusions (pets, baby items, food). Used by
 // the ready-made "Free stuff - Warsaw" search as its excluded words.
 export const FREE_STUFF_EXCLUDES = [

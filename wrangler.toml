@@ -1,0 +1,16 @@
+name = "olx-free-stuff-worker"
+main = "cloudflare/olx-free-stuff-worker.js"
+compatibility_date = "2026-08-27"
+
+# Keep variables set in the Cloudflare dashboard (e.g. ADMIN_CHAT_ID) on deploy.
+keep_vars = true
+
+[[kv_namespaces]]
+binding = "OFFERS_KV"
+id = "d3d465889d804bee80280fccdd8ef67c"
+
+# Subscription check every 2 minutes (one trigger; the free plan allows 5 per
+# account). "Instant" searches run on every tick, hourly/3h/daily ones only
+# when due. See cloudflare/lib/cron.js.
+[triggers]
+crons = ["*/2 * * * *"]

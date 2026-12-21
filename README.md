@@ -32,7 +32,7 @@ Telegram  <--webhook-->  Cloudflare Worker (olx-free-stuff-worker)  --GET-->  OL
 - "New" means posted after you subscribed. OLX's own "newest" order is really
   "most recently refreshed" with paid ads on top, so the bot sorts by the
   real posting time itself.
-- Free-plan budget per 3-minute run: at most 45 outside fetches (OLX +
+- Free-plan budget per 2-minute run: at most 45 outside fetches (OLX +
   Telegram; the limit is 50), identical searches share one OLX fetch, and
   "instant" searches write to KV only when something new was sent (the free
   plan allows 1,000 writes a day).
@@ -87,3 +87,7 @@ Node 20+, no dependencies. Tests use a saved real OLX response
 - `cloudflare/` — the live Worker
 - `tests/` — `node:test` tests
 - `scripts/update-filters.mjs` — refreshes the bundled OLX filter catalog
+
+## License
+
+[MIT](LICENSE)

@@ -54,7 +54,7 @@ test("value text and summary", () => {
   assert.equal(filterValueText(m, { from: 40, to: 70 }, "en"), "40–70 m²");
   assert.equal(filterValueText(m, { from: null, to: 70 }, "en"), "≤ 70 m²");
   const s = { categoryId: 15, filters: { filter_enum_rooms: ["two", "three"], filter_float_m: { from: 40, to: null } } };
-  const lines = filtersSummary(s, "en");
+  const lines = filtersSummary(s, "en").map((x) => x.join(": "));
   assert.ok(lines.includes("🛏 Rooms: 2 rooms, 3 rooms"), lines.join("|"));
   assert.ok(lines.includes("📐 Area: ≥ 40 m²"), lines.join("|"));
 });

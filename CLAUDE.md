@@ -22,9 +22,9 @@ Telegram <--webhook--> Cloudflare Worker olx-free-stuff-worker --GET--> www.olx.
                        Workers KV (OFFERS_KV): searches, sent ids, language
 ```
 
-- Everything runs in the Worker. **OLX answers Cloudflare but blocks other
-  cloud machines** (including Claude Code cloud sandboxes, 403 from
-  CloudFront), so never move OLX calls into a scheduled task or GitHub
+- Everything runs in the Worker. **OLX answers Cloudflare but blocks most other
+  cloud machines** (a Claude Code cloud session got 403 in November 2026 and
+  real answers on 22 Dec 2026, so don't count on it), so never move OLX calls into a scheduled task or GitHub
   Actions. To look at raw OLX responses from a session, call the Worker's
   admin-only `GET /admin/olx-get?path=/api/v1/...` (read-only, fixed host
   www.olx.pl; the cloud environment's network proxy adds the `X-Secret`
@@ -38,6 +38,14 @@ Telegram <--webhook--> Cloudflare Worker olx-free-stuff-worker --GET--> www.olx.
   `tests/` (`npm test`). Deployed by Cloudflare **Workers Builds on every push
   to `main`** of this repo. Other branches get preview copies that share the
   live KV but never touch the live bot's webhook or cron.
+- Every screen is a "view" `{ text, rich, photo }` (top of
+  `cloudflare/lib/format.js`): `rich` is Telegram rich-message HTML, `text` the
+  plain version used for the simple look and whenever Telegram refuses the rich
+  one. Always fill in both, and show screens through `show()` in `bot.js`.
+  Telegram can't be reached from cloud sessions: after a deploy, look at
+  `lastUiError` on `/health` to see whether a rich message was refused.
+- Plain text typed to the bot is a search (`cloudflare/lib/parse.js`). It is
+  stored as the chat's one `temp` search until changed, saved or subscribed.
 - Free-plan guards in `cloudflare/lib/cron.js`: ≤45 outside fetches per run,
   identical searches share one OLX fetch, instant searches write KV only when
   something new is sent. At ~20+ active instant users, move to Workers Paid.

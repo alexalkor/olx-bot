@@ -80,10 +80,18 @@ export function norm(s) {
     .replace(/\s+/g, " ");
 }
 
+// Does any stem start a word in the text? "kot" catches kot/kotek/kotka but not
+// "szkoty"; "uszkodzony" doesn't catch "nieuszkodzony".
 function hasAny(text, stems) {
-  const t = " " + norm(text) + " ";
-  return stems.some((s) => s && t.includes(norm(s)));
+  const plain = (x) => ` ${norm(x).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `; // any alphabet
+  const t = plain(text);
+  return stems.some((s) => { const w = plain(s).trim(); return w && t.includes(" " + w); });
 }
+
+// OLX's own "Zwierzęta" section. Excluding "zwierz…" skips it whole: adoption
+// ads rarely say "pies" or "kot" ("Lira szuka domu", "młody kocurek").
+const ANIMALS_ROOT = 103;
+const excludesAnimals = (list) => list.some((w) => norm(w).trim().startsWith("zwierz"));
 
 // Title as plain words: letters/digits only, single spaces.
 function words(text) {
@@ -148,7 +156,10 @@ export function matchesSearch(offer, search) {
   const title = offer.title || "";
   const both = title + " " + (offer.description || "");
   if (search.realItemsOnly && junkReason(offer)) return false;
-  if (search.excludeWords && search.excludeWords.length && hasAny(both, search.excludeWords)) return false;
+  if (search.excludeWords && search.excludeWords.length) {
+    if (hasAny(both, search.excludeWords)) return false;
+    if (offer.rootCategoryId === ANIMALS_ROOT && excludesAnimals(search.excludeWords)) return false;
+  }
   if (search.freeOnly) {
     if (offer.isFree === false && offer.priceValue) return false;
   } else if (offer.priceValue != null) {
@@ -171,5 +182,17 @@ export function selectNew(offers, seenIds, search, { since } = {}) {
     ids.add(o.id);
     out.push(o);
   }
-  return out.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  out.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  // The same ad posted several times by one seller: keep the newest, remember the others' ids
+  // (`dupes`) so they are marked as sent together with it.
+  const byAd = new Map();
+  for (const o of out) {
+    const key = o.sellerId ? `${o.sellerId}|${norm(o.title).trim()}|${o.priceLabel}` : `id:${o.id}`;
+    const first = byAd.get(key);
+    if (first) (first.dupes ||= []).push(o.id); else byAd.set(key, o);
+  }
+  return [...byAd.values()];
 }
+
+// Listing ids to remember as sent, repeated ads included.
+export const sentIds = (offers) => offers.flatMap((o) => [o.id, ...(o.dupes || [])]);

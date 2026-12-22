@@ -16,7 +16,7 @@
 //  - /api/v1/geo-encoder/cities/<id>/districts/          -> districts
 
 import { filterParams } from "./filters.js";
-import { priceBounds } from "./filter.js";
+import { priceBounds, norm } from "./filter.js";
 
 export const OLX = "https://www.olx.pl";
 export const OLX_HEADERS = {
@@ -72,19 +72,28 @@ function stripHtml(s) {
     .replace(/<br\s*\/?>/gi, " ")
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 }
 
+export const PHOTOS_MAX = 6;
+const photoUrl = (p) => p && p.link && p.link.replace("{width}", "800").replace("{height}", "600");
+
 export function normalizeOffer(raw) {
   const price = ((raw.params || []).find((x) => x.key === "price") || {}).value || null;
   const loc = raw.location || {};
-  const photo = raw.photos && raw.photos[0] && raw.photos[0].link;
+  const photos = (raw.photos || []).map(photoUrl).filter(Boolean).slice(0, PHOTOS_MAX);
+  const map = raw.map || {};
   const promo = raw.promotion || {};
   return {
     id: Number(raw.id),
     url: raw.url,
+    sellerId: (raw.user && raw.user.id) || null, // only to spot repeated ads
     title: raw.title || "",
     description: stripHtml(raw.description).slice(0, 500),
     createdAt: raw.created_time || raw.last_refresh_time || null,
@@ -98,7 +107,16 @@ export function normalizeOffer(raw) {
     district: loc.district ? loc.district.name : null,
     districtId: loc.district ? loc.district.id : null,
     categoryId: raw.category ? raw.category.id : null,
-    photo: photo ? photo.replace("{width}", "800").replace("{height}", "600") : null,
+    // Top-level category from the address (…-CID103-…): 103 = animals.
+    rootCategoryId: Number((String(raw.url || "").match(/-CID(\d+)-/) || [])[1]) || null,
+    photo: photos[0] || null,
+    photos,
+    // What the seller filled in (condition, size, rooms...), as [Polish name, Polish value].
+    attrs: (raw.params || [])
+      .filter((x) => x.key !== "price" && x.name && x.value && typeof x.value.label === "string" && x.type !== "checkbox")
+      .map((x) => [x.name, stripHtml(x.value.label).slice(0, 60)]),
+    oldPriceLabel: (price && price.previous_label) || null,
+    map: typeof map.lat === "number" && typeof map.lon === "number" ? { lat: map.lat, lon: map.lon, zoom: map.zoom || 13 } : null,
     promoted: !!(promo.top_ad || promo.highlighted),
   };
 }
@@ -110,11 +128,20 @@ export async function fetchOffers(search, { fetchImpl = fetch, limit = 50 } = {}
   return { ok: true, offers: r.data.data.map(normalizeOffer) };
 }
 
-export async function lookupCity(name, fetchImpl = fetch) {
+// Places called `name`, best first. Many Polish places share a name (Piaseczno
+// is a town near Warsaw and half a dozen villages), so the caller asks which.
+// -> null when OLX didn't answer, else [{cityId, regionId, label, detail}]
+export async function lookupCities(name, fetchImpl = fetch) {
   const r = await olxJson(`/api/v1/geo-encoder/location-autocomplete/?query=${encodeURIComponent(name)}`, fetchImpl);
-  const first = r.ok && r.data && Array.isArray(r.data.data) && r.data.data.find((x) => x.city);
-  if (!first) return null;
-  return { cityId: first.city.id, regionId: first.region ? first.region.id : null, label: first.city.name };
+  if (!r.ok || !r.data || !Array.isArray(r.data.data)) return null;
+  const all = r.data.data.filter((x) => x.city && !x.district).map((x) => ({
+    cityId: x.city.id,
+    regionId: x.region ? x.region.id : null,
+    label: x.city.name,
+    detail: [x.county && x.county.name, x.region && x.region.name].filter(Boolean).join(", "),
+  }));
+  const exact = all.filter((x) => norm(x.label) === norm(name).trim());
+  return (exact.length ? exact : all).slice(0, 6);
 }
 
 export async function fetchDistricts(cityId, fetchImpl = fetch) {

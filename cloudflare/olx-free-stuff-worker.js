@@ -1,4 +1,4 @@
-// OLX search bot — Cloudflare Worker (v3)
+// OLX search bot — Cloudflare Worker (v4)
 //
 // A Telegram bot that is "OLX search inside Telegram": each chat saves its own
 // searches (category, keywords, location, price, junk filters), refreshes them
@@ -15,7 +15,8 @@
 //   cloudflare/lib/schedule.js  when a subscription is due
 //   cloudflare/lib/store.js     what is kept in KV and under which keys
 //   cloudflare/lib/i18n.js      menu text in 6 languages
-//   cloudflare/lib/format.js    messages and buttons
+//   cloudflare/lib/format.js    messages and buttons (rich look + plain fallback)
+//   cloudflare/lib/parse.js     typed prices and typed searches
 //   cloudflare/lib/bot.js       Telegram updates (commands, buttons, answers)
 //   cloudflare/lib/cron.js      subscription check (every 2 min) + OLX health alert
 //
@@ -45,7 +46,7 @@ import { handleUpdate, send, tg } from "./lib/bot.js";
 import { runCron } from "./lib/cron.js";
 import { OLX_HEADERS } from "./lib/olx.js";
 
-const VERSION = "v3.8.3-list";
+const VERSION = "v4.0.0-rich";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -76,7 +77,9 @@ export default {
 
     if (path === "/health") {
       const lastCron = env.OFFERS_KV ? await env.OFFERS_KV.get("cron:last", { type: "json" }).catch(() => null) : null;
-      return json({ ok: true, version: VERSION, lastCron });
+      // Last time Telegram refused a rich message (people got the plain one instead).
+      const lastUiError = env.OFFERS_KV ? await env.OFFERS_KV.get("ui:error", { type: "json" }).catch(() => null) : null;
+      return json({ ok: true, version: VERSION, lastCron, lastUiError });
     }
 
     if (path === "/webhook" && request.method === "POST") {

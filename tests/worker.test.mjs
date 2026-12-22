@@ -19,7 +19,7 @@ test("health, auth and webhook wiring", async () => {
   try {
     const e = env(); const c = ctx();
     const h = await (await worker.fetch(new Request("https://w/health"), e, c)).json();
-    assert.match(h.version, /^v3/);
+    assert.match(h.version, /^v4/);
     assert.equal((await worker.fetch(new Request("https://w/admin/run-cron"), e, c)).status, 401);
     // The key in the address is no longer accepted (it would end up in logs).
     assert.equal((await worker.fetch(new Request("https://w/admin/run-cron?secret=s3"), e, c)).status, 401);
@@ -32,7 +32,7 @@ test("health, auth and webhook wiring", async () => {
     }), e, c);
     assert.equal(r.status, 200);
     await c.done();
-    assert.ok(net.tg.some((x) => /New search/.test(x.body.text || "")));
+    assert.ok(net.tg.some((x) => /New search/.test(JSON.stringify(x.body))));
     const cron = await (await worker.fetch(new Request("https://w/admin/run-cron", { headers: { "X-Secret": "s3" } }), e, c)).json();
     assert.equal(cron.ok, true);
   } finally {

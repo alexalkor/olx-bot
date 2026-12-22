@@ -2,19 +2,21 @@ import { readFileSync } from "node:fs";
 export const fixture = JSON.parse(readFileSync(new URL("../fixtures/olx-offers.json", import.meta.url)));
 
 // Fake fetch: records Telegram calls, serves OLX from the fixture.
-export function fakeNet({ olxStatus = 200, olxBody = fixture, photoFails = false } = {}) {
+export function fakeNet({ olxStatus = 200, olxBody = fixture, photoFails = false, richFails = false, blocked = false } = {}) {
   const tg = [];
   const olx = [];
   let nextId = 100;
   const net = {
     tg, olx,
-    olxStatus, olxBody,
+    olxStatus, olxBody, richFails,
     async fetchImpl(url, init = {}) {
       url = String(url);
       if (url.startsWith("https://api.telegram.org/")) {
         const method = url.split("/").pop();
         const body = init.body ? JSON.parse(init.body) : {};
         tg.push({ method, body });
+        if (blocked && /^send/.test(method)) return Response.json({ ok: false, error_code: 403, description: "Forbidden: bot was blocked by the user" });
+        if (body.rich_message && net.richFails) return Response.json({ ok: false, error_code: 400, description: "Bad Request: can't parse rich message" });
         if (method === "sendPhoto" && photoFails) return Response.json({ ok: false, description: "Bad Request: wrong file" });
         return Response.json({ ok: true, result: { message_id: nextId++ } });
       }
@@ -44,8 +46,12 @@ export function fakeNet({ olxStatus = 200, olxBody = fixture, photoFails = false
       }
       if (url.includes("/districts/")) return Response.json({ data: [{ id: 353, name: "Mokotów" }, { id: 359, name: "Wola" }] });
       if (url.includes("location-autocomplete")) {
+        if (url.includes("Piaseczno")) return Response.json({ data: [
+          { city: { id: 1, name: "Piaseczno" }, county: { name: "piaseczyński" }, region: { id: 2, name: "Mazowieckie" } },
+          { city: { id: 2, name: "Piaseczno" }, county: { name: "lipnowski" }, region: { id: 15, name: "Kujawsko-pomorskie" } },
+          { city: { id: 3, name: "Piaseczno-Kolonia" }, region: { id: 2, name: "Mazowieckie" } }] });
         if (url.includes("Nowhere")) return Response.json({ data: [] });
-        return Response.json({ data: [{ city: { id: 8959, name: "Kraków" }, region: { id: 4 } }] });
+        return Response.json({ data: [{ city: { id: 8959, name: "Kraków" }, region: { id: 4, name: "Małopolskie" } }] });
       }
       return new Response("not found", { status: 404 });
     },
@@ -53,5 +59,13 @@ export function fakeNet({ olxStatus = 200, olxBody = fixture, photoFails = false
   return net;
 }
 
-export const msg = (text, chatId = 42) => ({ message: { chat: { id: chatId }, text } });
+// What a call shows, whichever look it uses.
+export const textOf = (c) => c.body.text || c.body.caption || (c.body.rich_message && c.body.rich_message.html) || "";
+// Listing cards sent on their own (one "Open on OLX" button).
+export const cards = (net) => net.tg.filter((c) => /^send(RichMessage|Photo|Message)$/.test(c.method) && c.body.reply_markup?.inline_keyboard?.[0]?.[0]?.url && !/^↗️/.test(c.body.reply_markup.inline_keyboard[0][0].text));
+// Last screen shown (button presses end with answerCallbackQuery).
+export const screen = (net) => net.tg.filter((c) => /^(send(RichMessage|Message|Photo)|editMessageText)$/.test(c.method)).at(-1);
+export const answer = (net) => net.tg.filter((c) => c.method === "answerCallbackQuery").at(-1).body;
+
+export const msg = (text, chatId = 42) => ({ message: { message_id: 6, chat: { id: chatId, type: "private" }, text } });
 export const cb = (data, chatId = 42) => ({ callback_query: { id: "q", data, message: { chat: { id: chatId }, message_id: 5 } } });

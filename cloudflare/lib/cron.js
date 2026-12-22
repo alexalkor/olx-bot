@@ -11,16 +11,18 @@
 import { t, I18N } from "./i18n.js";
 import * as st from "./store.js";
 import { fetchOffers, buildOffersUrl } from "./olx.js";
-import { selectNew } from "./filter.js";
+import { selectNew, sentIds } from "./filter.js";
 import { isDue } from "./schedule.js";
-import { send, sendOffer, tg } from "./bot.js";
-import { escapeHtml, searchTitle, menuRowKeyboard } from "./format.js";
+import { send, sendOffer, show, tg } from "./bot.js";
+import { escapeHtml, searchTitle, digestView, digestKeyboard } from "./format.js";
 
 export const MAX_OLX_PER_RUN = 30;
 export const SUBREQ_BUDGET = 45; // free plan allows 50; keep a margin
 export const BATCH_MAX = 10;
+export const DIGEST_FROM = 4; // this many new listings come as one message, fewer as separate cards
+const PER_MESSAGE = 3; // most calls one message can take (rich look, then simpler ones)
 export const HEARTBEAT_MIN = 30;
-export const ALERT_AFTER_FAILS = 10; // ~30 minutes of failing runs
+export const ALERT_AFTER_FAILS = 10; // ~20 minutes of failing runs
 export const COMMANDS_VERSION = "v3.1";
 
 async function ensureCommands(env, deps) {
@@ -55,20 +57,27 @@ export async function runCron(env, deps0) {
     byChat.get(chatId).push(searchId);
   }
 
+  // Start with a different person each run, so when a run hits its limits it
+  // isn't always the same people at the end of the line who wait.
+  const chats = [...byChat];
+  const turn = chats.length ? Math.floor(now.getTime() / 120000) % chats.length : 0;
+
   const cache = new Map(); // OLX URL -> result, shared by identical searches
   let calls = 0, ok = 0, failed = 0, sent = 0, checked = 0, instant = 0, full = false;
-  for (const [chatId, ids] of byChat) {
+  for (const [chatId, ids] of [...chats.slice(turn), ...chats.slice(0, turn)]) {
     if (full) break;
     const searches = await st.getSearches(kv, chatId);
     let lang = null;
-    let changed = false;
+    let gone = false; // blocked the bot, or Telegram asks to slow down: skip the rest
+    const ran = [];
     for (const s of searches) {
+      if (gone) break;
       if (!ids.includes(s.id) || !isDue(s, now)) continue;
       const key = buildOffersUrl(s);
       let r = cache.get(key);
       if (!r) {
-        // Need room for this fetch plus at least a header and one listing.
-        if (calls >= MAX_OLX_PER_RUN || left() < 3) { full = true; break; } // the rest waits for the next run
+        // Need room for this fetch plus at least one listing.
+        if (calls >= MAX_OLX_PER_RUN || left() < 1 + PER_MESSAGE) { full = true; break; } // the rest waits for the next run
         calls++;
         r = await fetchOffers(s, { fetchImpl: deps.fetchImpl });
         cache.set(key, r);
@@ -79,29 +88,47 @@ export async function runCron(env, deps0) {
       if (s.delivery === "instant") instant++;
       const seen = await st.getSeen(kv, chatId, s.id);
       const fresh = selectNew(r.offers, seen, s, { since: s.subscribedAt || s.createdAt });
+      let done = true;
       if (fresh.length) {
-        if (left() < 2) { full = true; break; } // send them next run instead
-        if (!lang) lang = (await st.getLang(kv, chatId)) || "en";
-        await send(env, chatId, t(lang, "batch", escapeHtml(searchTitle(s, lang)), fresh.length), deps, { reply_markup: menuRowKeyboard() });
-        const room = Math.min(BATCH_MAX, left() - (fresh.length > BATCH_MAX ? 1 : 0));
-        const batch = fresh.slice(0, Math.max(room, 1));
-        for (const o of batch) { await sendOffer(env, chatId, o, lang, deps); sent++; }
-        if (batch.length === BATCH_MAX && fresh.length > BATCH_MAX) {
-          await send(env, chatId, t(lang, "batch_more", fresh.length - BATCH_MAX), deps, {
-            reply_markup: { inline_keyboard: [[{ text: t(lang, "b_show"), callback_data: `s:${s.id}:show` }]] },
-          });
-          await st.addSeen(kv, chatId, s.id, fresh.map((o) => o.id));
-        } else {
-          // Out of budget mid-batch: only mark what was sent; the rest comes next run.
-          await st.addSeen(kv, chatId, s.id, batch.map((o) => o.id));
+        if (left() < PER_MESSAGE) { full = true; break; } // send them next run instead
+        if (!lang) {
+          lang = (await st.getLang(kv, chatId)) || "en";
+          deps.plain = await st.getPlain(kv, chatId);
         }
+        const kicker = t(lang, "batch", escapeHtml(searchTitle(s, lang)), fresh.length);
+        const told = []; // listings the person has been told about
+        // Telegram took it, or never will: either way don't try this listing again.
+        const settled = (res) => {
+          if (res.ok) return true;
+          gone = res.error_code === 403 || res.error_code === 429 || res.error_code == null || res.error_code >= 500;
+          return !gone;
+        };
+        let res;
+        if (fresh.length >= DIGEST_FROM) {
+          const batch = fresh.slice(0, BATCH_MAX);
+          const more = fresh.length - batch.length;
+          res = await show(env, chatId, null,
+            digestView(batch, kicker, lang, now, more ? t(lang, "batch_more", more) : ""), digestKeyboard(s, batch, more, lang), deps);
+          if (settled(res)) { told.push(...fresh); if (res.ok) sent += batch.length; }
+        } else {
+          for (const o of fresh) {
+            if (left() < PER_MESSAGE) { full = true; break; }
+            res = await sendOffer(env, chatId, o, lang, deps, kicker);
+            if (!settled(res)) break;
+            told.push(o);
+            if (res.ok) sent++;
+          }
+        }
+        if (told.length) await st.addSeen(kv, chatId, s.id, sentIds(told));
+        if (res && res.error_code === 403) await st.dropSubs(kv, chatId);
+        done = told.length === fresh.length;
       }
-      if (s.delivery !== "instant") { s.lastRunAt = now.toISOString(); changed = true; }
+      // Something left over: stay due, so it comes next run and not tomorrow.
+      if (done && s.delivery !== "instant") ran.push(s.id);
     }
-    // Save lastRunAt, and drop index entries whose search was deleted.
+    // Save when searches ran, and drop index entries whose search was deleted.
     const live = new Set(searches.map((s) => s.id));
-    if (changed) await st.saveSearches(kv, chatId, searches);
-    else if (ids.some((id) => !live.has(id))) await st.saveSearches(kv, chatId, searches);
+    if (ran.length || ids.some((id) => !live.has(id))) await st.markRun(kv, chatId, ran, now.toISOString());
   }
 
   // OLX health: alert the admin once after repeated failures, and once on recovery.

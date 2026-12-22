@@ -103,13 +103,18 @@ export function filterValueText(f, sel, lang) {
   return names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", ");
 }
 
-// One line per active filter, for the search summary.
+// [name, value] per active filter, for the search summary.
 export function filtersSummary(search, lang) {
   const set = search.filters || {};
   return categoryFilters(search.categoryId)
-    .map((f) => [f, filterValueText(f, set[f.key], lang)])
-    .filter(([, txt]) => txt)
-    .map(([f, txt]) => `${filterName(f, lang)}: ${txt}`);
+    .map((f) => [filterName(f, lang), filterValueText(f, set[f.key], lang)])
+    .filter(([, txt]) => txt);
+}
+
+// A listing's own details (condition, size, rooms...) that we can name in every language.
+export function attrRows(attrs, lang, max = 5) {
+  return (attrs || []).filter(([name]) => NAMES[name]).slice(0, max)
+    .map(([name, value]) => [filterName({ label: name }, lang), valueName(value, lang)]);
 }
 
 export function activeCount(search) {

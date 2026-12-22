@@ -3,8 +3,9 @@
 OLX search inside Telegram. Each person saves their own searches —
 category, keywords, location (city / districts / whole Poland), price or
 "free only", a **"real items only"** switch that hides parts, broken items and
-repair services, and their own excluded words — then either refreshes a search
-with one tap (**📬 Show what's listed now**) or subscribes to it (⚡ instantly — checked every
+repair services, and their own excluded words. The quickest way in is to just
+type: "thinkpad t480 do 1500" searches right away. Each search can be refreshed
+with one tap (**📬 Show what's listed now**) or subscribed to it (⚡ instantly — checked every
 ~2 minutes — or every hour, every 3 hours, or daily at 9:00) and gets new listings delivered as they appear.
 The category menu is OLX's own live category tree, to any depth
 (Elektronika › Komputery › Laptopy › Lenovo), with listing counts.
@@ -36,7 +37,15 @@ Telegram  <--webhook-->  Cloudflare Worker (olx-free-stuff-worker)  --GET-->  OL
   Telegram; the limit is 50), identical searches share one OLX fetch, and
   "instant" searches write to KV only when something new was sent (the free
   plan allows 1,000 writes a day).
-- If OLX refuses 10 checks in a row (~30 min), `ADMIN_CHAT_ID` gets one
+- Two looks. **Rich** (default) uses Telegram's rich messages (Bot API 10.1+):
+  photo slideshows, tables, fold-out descriptions, maps, "5 minutes ago" that
+  updates itself, coloured buttons. **Simple** is plain text and photos, for
+  older apps (🎨 button in the main menu). If Telegram refuses a rich message
+  the plain one is sent instead, and `/health` shows why (`lastUiError`).
+- "Show what's listed now" is one message you page through with ◀️ ▶️ (results
+  kept for an hour, so paging doesn't ask OLX again). Up to 3 new listings
+  arrive as separate cards, 4 or more as one message.
+- If OLX refuses 10 checks in a row (~20 min), `ADMIN_CHAT_ID` gets one
   Telegram alert, and another when it recovers.
 
 Code: [`cloudflare/olx-free-stuff-worker.js`](cloudflare/olx-free-stuff-worker.js)

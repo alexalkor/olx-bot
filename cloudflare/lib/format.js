@@ -4,15 +4,36 @@
 //   l:<code>                        language picked
 //   s:<searchId>:<action>[:<arg>]   actions on one saved search
 import { t, LANG_NAMES } from "./i18n.js";
-import { filterName, filterValueText, filtersSummary, activeCount } from "./filters.js";
+import { filterName, filterValueText, filtersSummary, activeCount, attrRows } from "./filters.js";
 
 export const VALUES_PAGE = 20;
+export const CATS_PAGE = 40; // Telegram refuses keyboards over 100 buttons; cars alone have 108 makes
 
 export function escapeHtml(s) {
-  return String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-const btn = (text, data) => ({ text, callback_data: data });
+// style: "primary" (blue), "success" (green), "danger" (red). Apps that don't
+// know button colours just show a normal button.
+const btn = (text, data, style) => ({ text, callback_data: data, ...(style ? { style } : {}) });
+
+// ---------------------------------------------------------------------------
+// A screen ("view") is { text, rich, photo }:
+//   rich  Telegram "rich message" HTML (Bot API 10.1+): headings, tables, photo
+//         slideshows, fold-out sections, maps
+//   text  the same thing in plain message HTML: used for the simple look and
+//         whenever Telegram refuses the rich one
+//   photo shown above the plain text
+// ---------------------------------------------------------------------------
+const br = (html) => html.trim().replace(/\n/g, "<br>");
+const table = (rows) => (rows.length ? `<table compact>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>` : "");
+const fold = (title, body) => `<details><summary>${title}</summary>${body}</details>`;
+
+// Plain screen text -> rich: the first paragraph becomes the heading.
+export function textView(text) {
+  const [head, ...rest] = text.split("\n\n");
+  return { text, rich: `<h3>${br(head).replace(/<\/?b>/g, "")}</h3>${rest.map((p) => `<p>${br(p)}</p>`).join("")}` };
+}
 
 export function searchTitle(s, lang) {
   return s.name || s.query || s.categoryName || t(lang, "untitled");
@@ -41,33 +62,37 @@ export function categoryLabel(s, lang) {
   return s.categoryId ? s.categoryName || String(s.categoryId) : t(lang, "l_any_cat");
 }
 
-export function searchSummary(s, lang) {
-  const lines = [
-    `🔎 <b>${escapeHtml(searchTitle(s, lang))}</b>`,
-    "",
-    `📂 ${escapeHtml(categoryLabel(s, lang))}`,
-    ...filtersSummary(s, lang).map((x) => `   ${escapeHtml(x)}`),
-    `🔤 ${s.query ? escapeHtml(s.query) : t(lang, "l_no_kw")}`,
-    `📍 ${escapeHtml(locationLabel(s))}`,
-    `💰 ${escapeHtml(priceLabel(s, lang))}`,
-    `🧹 ${t(lang, "l_real")}: ${t(lang, s.realItemsOnly ? "l_on" : "l_off")}`,
-  ];
-  if (s.excludeWords && s.excludeWords.length) {
-    const shown = s.excludeWords.slice(0, 8).join(", ") + (s.excludeWords.length > 8 ? ", …" : "");
-    lines.push(`🚫 ${t(lang, "l_excluded")}: ${escapeHtml(shown)}`);
-  }
-  lines.push(`🔔 ${t(lang, "l_delivery")}: ${deliveryLabel(s.delivery, lang)}`);
-  return lines.join("\n");
+// note = extra HTML under the summary (a question, a hint).
+export function searchView(s, lang, note = "") {
+  const on = s.delivery && s.delivery !== "off";
+  const excluded = (s.excludeWords || []).slice(0, 8).join(", ") + ((s.excludeWords || []).length > 8 ? ", …" : "");
+  const rows = [
+    [t(lang, "b_cat"), categoryLabel(s, lang)],
+    ...filtersSummary(s, lang),
+    [t(lang, "b_kw"), s.query || t(lang, "l_no_kw")],
+    [t(lang, "b_loc"), locationLabel(s)],
+    [t(lang, "b_price"), priceLabel(s, lang)],
+    [`🧹 ${t(lang, "l_real")}`, t(lang, s.realItemsOnly ? "l_on" : "l_off")],
+    ...(excluded ? [[`🚫 ${t(lang, "l_excluded")}`, excluded]] : []),
+    [`${on ? "🔔" : "🔕"} ${t(lang, "l_delivery")}`, deliveryLabel(s.delivery, lang)],
+  ].map((r) => r.map(escapeHtml));
+  const title = escapeHtml(searchTitle(s, lang));
+  return {
+    text: `🔎 <b>${title}</b>\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}${note ? `\n\n${note}` : ""}`,
+    rich: `<h3>🔎 ${title}</h3>${table(rows.map(([k, v]) => [k, `<b>${v}</b>`]))}${note ? `<p>${br(note)}</p>` : ""}`,
+  };
 }
 
 export function searchKeyboard(s, lang) {
   const p = `s:${s.id}:`;
+  const on = s.delivery && s.delivery !== "off";
   return {
     inline_keyboard: [
-      [btn(t(lang, "b_show"), p + "show")],
+      [btn(t(lang, "b_show"), p + "show", "primary")],
       [btn(t(lang, "b_cat"), p + "cat"), btn(t(lang, "b_kw"), p + "kw")],
-      [btn(t(lang, "b_filters", activeCount(s)), p + "flt"), btn(t(lang, "b_price"), p + "price")],
-      [btn(`${t(lang, "b_deliv")}: ${deliveryLabel(s.delivery, lang)}`, p + "deliv"), btn(t(lang, "b_xtra"), p + "xtra")],
+      [btn(t(lang, "b_loc"), p + "loc"), btn(t(lang, "b_price"), p + "price")],
+      [btn(t(lang, "b_filters", activeCount(s)), p + "flt"), btn(t(lang, "b_xtra"), p + "xtra")],
+      [btn(`${t(lang, "b_deliv")}: ${deliveryLabel(s.delivery, lang)}`, p + "deliv", on ? "success" : undefined)],
       [btn(t(lang, "b_back"), "m:list")],
     ],
   };
@@ -81,68 +106,80 @@ export function extraKeyboard(s, lang) {
     inline_keyboard: [
       [btn(`${onoff(s.freeOnly)} ${t(lang, "b_free")}`, p + "free"), btn(`${onoff(s.realItemsOnly)} ${t(lang, "b_real")}`, p + "real")],
       [btn(t(lang, "b_excl"), p + "excl")],
-      [btn(t(lang, "b_rename"), p + "ren"), btn(t(lang, "b_delete"), p + "del")],
+      [btn(t(lang, "b_rename"), p + "ren"), btn(t(lang, "b_delete"), p + "del", "danger")],
       [btn(t(lang, "b_back"), p + "open")],
     ],
   };
 }
 
-export function mainMenu(lang) {
+export function mainView(searches, lang) {
+  const n = searches.filter((s) => s.delivery && s.delivery !== "off").length;
+  return textView(t(lang, "main") + (n ? `\n\n${t(lang, "home", n)}` : ""));
+}
+
+export function mainMenu(lang, count = 0, plain = false) {
   return {
     inline_keyboard: [
-      [btn(t(lang, "btn_list"), "m:list"), btn(t(lang, "btn_new"), "m:new")],
+      [btn(t(lang, "btn_list") + (count ? ` · ${count}` : ""), "m:list", count ? "primary" : undefined), btn(t(lang, "btn_new"), "m:new")],
       [btn(t(lang, "btn_ready_free"), "m:free")],
-      [btn(t(lang, "btn_lang"), "m:lang")],
+      [btn(t(lang, "btn_lang"), "m:lang"), btn(t(lang, plain ? "b_look_plain" : "b_look_rich"), "m:look")],
     ],
   };
 }
 
-const bell = (s) => (s.delivery && s.delivery !== "off" ? "🔔" : "🔕");
+const active = (s) => s.delivery && s.delivery !== "off";
+const bell = (s) => (active(s) ? "🔔" : "🔕");
 
-// One line of detail for a search: keywords, category (last part), price, place.
+// What a search looks for, in a few words: category (last part), price, place.
 export function searchDetail(s, lang) {
   const parts = [];
   const title = searchTitle(s, lang);
-  parts.push(title);
+  if (s.query && s.query !== title) parts.push(s.query);
   if (s.categoryId && s.categoryName && s.categoryName !== title) parts.push(String(s.categoryName).split(/\s*[>/›]\s*/).pop());
   if (s.freeOnly || s.priceFrom != null || s.priceTo != null) parts.push(priceLabel(s, lang));
-  const loc = s.location || {};
-  if (loc.label) parts.push(String(loc.label).split(",")[0]);
+  parts.push(locationLabel(s));
   return parts.join(" · ");
 }
 
-export function listText(searches, lang) {
-  return searches.map((s) => `${bell(s)} ${escapeHtml(searchDetail(s, lang))}`).join("\n");
+export function listView(searches, lang) {
+  const title = t(lang, "list_title");
+  if (!searches.length) return textView(`${title}\n\n${t(lang, "list_empty")}\n\n${t(lang, "tip")}`);
+  const rows = searches.map((s) => [bell(s), escapeHtml(searchTitle(s, lang)), escapeHtml(searchDetail(s, lang))]);
+  return {
+    text: `${title}\n\n${rows.map(([b, n, d]) => `${b} <b>${n}</b>\n      ${d}`).join("\n")}`,
+    rich: `<h3>${title.replace(/<\/?b>/g, "")}</h3>${table(rows.map(([b, n, d]) => [b, `<b>${n}</b>`, d]))}`,
+  };
 }
 
 export function listKeyboard(searches, lang) {
-  // One row per search: open it, or 🗑 delete it (asks to confirm first).
+  // One row per search: open it (green = alerts on), or 🗑 delete it (asks first).
   const rows = searches.map((s) => [
-    btn(`${bell(s)} ${searchTitle(s, lang)}`.slice(0, 50), `s:${s.id}:open`),
+    btn(`${bell(s)} ${searchTitle(s, lang)}`.slice(0, 50), `s:${s.id}:open`, active(s) ? "success" : undefined),
     btn("🗑", `s:${s.id}:del`),
   ]);
-  const actions = [btn(t(lang, "btn_new"), "m:new")];
-  if (searches.length > 1) actions.push(btn(t(lang, "b_clear_all"), "m:clear"));
+  const actions = [btn(t(lang, "btn_new"), "m:new", searches.length ? undefined : "primary")];
+  if (searches.length > 1) actions.push(btn(t(lang, "b_clear_all"), "m:clear", "danger"));
   rows.push(actions);
   rows.push([btn(t(lang, "b_menu"), "m:menu")]);
   return { inline_keyboard: rows };
 }
 
-export function langKeyboard() {
+export function langKeyboard(lang) {
   const codes = Object.keys(LANG_NAMES);
   const rows = [];
-  for (let i = 0; i < codes.length; i += 2) rows.push(codes.slice(i, i + 2).map((c) => btn(LANG_NAMES[c], `l:${c}`)));
+  for (let i = 0; i < codes.length; i += 2) rows.push(codes.slice(i, i + 2).map((c) => btn(`${c === lang ? "✅ " : ""}${LANG_NAMES[c]}`, `l:${c}`)));
+  if (lang) rows.push([btn(t(lang, "b_back"), "m:menu")]);
   return { inline_keyboard: rows };
 }
 
 export function deliveryKeyboard(s, lang) {
   const p = `s:${s.id}:dv:`;
-  const mark = (v) => (s.delivery === v ? "• " : "");
+  const opt = (v, key, style) => btn(`${s.delivery === v ? "✅ " : ""}${t(lang, key)}`, p + v, s.delivery === v && v !== "off" ? "success" : style);
   return {
     inline_keyboard: [
-      [btn(mark("instant") + t(lang, "d_instant"), p + "instant")],
-      [btn(mark("1h") + t(lang, "d_1h"), p + "1h"), btn(mark("3h") + t(lang, "d_3h"), p + "3h")],
-      [btn(mark("daily") + t(lang, "d_daily"), p + "daily"), btn(mark("off") + t(lang, "d_off"), p + "off")],
+      [opt("instant", "d_instant", "primary")],
+      [opt("1h", "d_1h"), opt("3h", "d_3h")],
+      [opt("daily", "d_daily"), opt("off", "d_off")],
       [btn(t(lang, "b_back"), `s:${s.id}:open`)],
     ],
   };
@@ -161,22 +198,36 @@ function compact(n) {
   return ` · ${n}`;
 }
 
+// One page of a long list, plus the ◀️ ▶️ row when there is more than one.
+function pageOf(list, page, size, to) {
+  const last = Math.max(0, Math.ceil(list.length / size) - 1);
+  const p = Math.min(Math.max(0, page || 0), last);
+  const nav = [];
+  if (p > 0) nav.push(btn("◀️", to(p - 1)));
+  if (p < last) nav.push(btn("▶️", to(p + 1)));
+  return { start: p * size, items: list.slice(p * size, (p + 1) * size), nav: nav.length ? [nav] : [] };
+}
+
 // One level of OLX's category tree: level = {id, name, path, parentId, children}
-export function categoryKeyboard(s, level, lang) {
+export function categoryKeyboard(s, level, page, lang) {
   const p = `s:${s.id}:`;
-  const rows = rows2(level.children.map((c) => btn(`${c.name}${compact(c.count)}`, `${p}cp:${c.id}`)));
-  if (level.id) rows.unshift([btn(`✅ ${t(lang, "b_all_of", level.name)}`, `${p}cs:${level.id}`)]);
+  const pg = pageOf(level.children, page, CATS_PAGE, (n) => `${p}cp:${level.id}.${n}`);
+  const rows = rows2(pg.items.map((c) => btn(`${c.name}${compact(c.count)}`, `${p}cp:${c.id}`)));
+  if (level.id) rows.unshift([btn(`✅ ${t(lang, "b_all_of", level.name)}`, `${p}cs:${level.id}`, "primary")]);
   else rows.unshift([btn(t(lang, "b_any_cat"), `${p}cs:0`)]);
-  rows.push([btn(t(lang, "b_back"), level.id ? `${p}cp:${level.parentId}` : `${p}open`)]);
+  rows.push(...pg.nav, [btn(t(lang, "b_back"), level.id ? `${p}cp:${level.parentId}` : `${p}open`)]);
   return { inline_keyboard: rows };
 }
 
 // The chosen category: go deeper (children) or switch (siblings, current ✅),
-// filters, up a level, clear. level = the level whose children are listed.
-export function currentCategoryKeyboard(s, level, lang) {
+// up a level, clear. level = the level whose children are listed. Without a
+// page number it opens on the page that holds the current category.
+export function currentCategoryKeyboard(s, level, page, lang) {
   const p = `s:${s.id}:`;
-  const rows = rows2(level.children.map((c) => btn(`${c.id === s.categoryId ? "✅ " : ""}${c.name}${compact(c.count)}`, `${p}cp:${c.id}`)));
-  rows.push([btn(t(lang, "b_up"), `${p}up`), btn(t(lang, "b_clear_cat"), `${p}cx`)]);
+  const at = page ?? Math.floor(Math.max(0, level.children.findIndex((c) => c.id === s.categoryId)) / CATS_PAGE);
+  const pg = pageOf(level.children, at, CATS_PAGE, (n) => `${p}cat:${n}`);
+  const rows = rows2(pg.items.map((c) => btn(`${c.id === s.categoryId ? "✅ " : ""}${c.name}${compact(c.count)}`, `${p}cp:${c.id}`)));
+  rows.push(...pg.nav, [btn(t(lang, "b_up"), `${p}up`), btn(t(lang, "b_clear_cat"), `${p}cx`)]);
   rows.push([btn(t(lang, "b_back"), `${p}open`)]);
   return { inline_keyboard: rows };
 }
@@ -201,13 +252,10 @@ export function filtersKeyboard(s, list, lang) {
 export function filterValuesKeyboard(s, i, f, page, lang) {
   const p = `s:${s.id}:`;
   const sel = new Set((s.filters || {})[f.key] || []);
-  const start = page * VALUES_PAGE;
-  const rows = rows2(f.values.slice(start, start + VALUES_PAGE).map(([v, label], j) =>
-    btn(`${sel.has(v) ? "✅ " : ""}${filterValueText(f, [v], lang) || label}`, `${p}fv:${i}.${start + j}`)));
-  const nav = [];
-  if (page > 0) nav.push(btn("◀️", `${p}fk:${i}:${page - 1}`));
-  if (start + VALUES_PAGE < f.values.length) nav.push(btn("▶️", `${p}fk:${i}:${page + 1}`));
-  if (nav.length) rows.push(nav);
+  const pg = pageOf(f.values, page, VALUES_PAGE, (n) => `${p}fk:${i}:${n}`);
+  const rows = rows2(pg.items.map(([v, label], j) =>
+    btn(`${sel.has(v) ? "✅ " : ""}${filterValueText(f, [v], lang) || label}`, `${p}fv:${i}.${pg.start + j}`)));
+  rows.push(...pg.nav);
   rows.push([btn(`${sel.size ? "" : "✅ "}${t(lang, "b_any")}`, `${p}fa:${i}`), btn(t(lang, "b_back"), `${p}flt`)]);
   return { inline_keyboard: rows };
 }
@@ -221,24 +269,40 @@ export function locationKeyboard(s, districts, lang) {
   if (loc.cityId) rows.unshift([btn(`${!chosen.size ? "✅ " : ""}${t(lang, "b_all_districts", loc.label)}`, `${p}da`)]);
   rows.push([btn(t(lang, "b_other_city"), `${p}city`), btn(`${!loc.cityId && !loc.regionId ? "✅ " : ""}${t(lang, "b_poland")}`, `${p}pl`)]);
   if (loc.cityId !== 17871) rows.push([btn("📍 Warszawa", `${p}waw`)]);
-  rows.push([btn(t(lang, "b_back"), `${p}flt`)]);
+  rows.push([btn(t(lang, "b_back"), `${p}open`)]);
   return { inline_keyboard: rows };
 }
 
-export function cancelKeyboard(searchId, lang) {
-  return { inline_keyboard: [[btn(t(lang, "b_cancel"), `s:${searchId}:open`)]] };
+export function placesKeyboard(s, places, lang) {
+  const rows = places.map((x, i) => [btn(`${x.label} · ${x.detail}`.slice(0, 64), `s:${s.id}:ct:${i}`)]);
+  return { inline_keyboard: [...rows, [btn(t(lang, "b_cancel"), `s:${s.id}:loc`)]] };
+}
+
+// Under "send me the ..." questions. Price gets ready answers to tap.
+export function promptKeyboard(s, what, lang) {
+  const p = `s:${s.id}:`;
+  const rows = [];
+  if (what === "price") {
+    const upTo = (n) => btn(`≤ ${n} zł`, `${p}pr:-${n}`);
+    rows.push([100, 300, 500].map(upTo), [1000, 2000, 5000].map(upTo));
+    rows.push([btn(t(lang, "b_free"), `${p}pr:free`), btn(`💰 ${t(lang, "l_any_price")}`, `${p}pr:-`)]);
+  }
+  rows.push([btn(t(lang, "b_cancel"), `${p}${what === "city" ? "loc" : what === "rng" ? "flt" : "open"}`)]);
+  return { inline_keyboard: rows };
 }
 
 export function confirmDeleteKeyboard(s, lang) {
-  return { inline_keyboard: [[btn(t(lang, "b_yes_delete"), `s:${s.id}:delok`), btn(t(lang, "b_back"), `s:${s.id}:open`)]] };
+  return { inline_keyboard: [[btn(t(lang, "b_yes_delete"), `s:${s.id}:delok`, "danger"), btn(t(lang, "b_back"), `s:${s.id}:open`)]] };
 }
 
-export function moreKeyboard(s, offset, lang) {
-  return { inline_keyboard: [[btn(t(lang, "b_more"), `s:${s.id}:more:${offset}`)], [btn(t(lang, "b_back"), `s:${s.id}:open`)]] };
-}
+// ---------------------------------------------------------------------------
+// Listings
+// ---------------------------------------------------------------------------
 
-function warsawTime(d) {
-  return new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" }).format(d);
+function warsawTime(d, withDate) {
+  return new Intl.DateTimeFormat("pl-PL", {
+    timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", ...(withDate ? { day: "2-digit", month: "2-digit" } : {}),
+  }).format(d);
 }
 
 export function agoLabel(createdMs, now, lang) {
@@ -256,21 +320,116 @@ export function offerPrice(o, lang) {
   return o.priceLabel + (o.negotiable ? ` (${t(lang, "p_neg")})` : "");
 }
 
+const offerPlace = (o) => [o.city, o.district].filter(Boolean).join(", ");
+const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+// "5 minutes ago" that keeps itself up to date, in the reader's own language.
+function liveAgo(o, now, lang) {
+  const ms = Date.parse(o.createdAt);
+  if (Number.isNaN(ms)) return "";
+  return `<tg-time unix="${Math.floor(ms / 1000)}" format="r">${agoLabel(ms, now, lang)}</tg-time>`;
+}
+
+function richPrice(o, lang) {
+  const old = o.oldPriceLabel && !o.isFree ? ` <s>${escapeHtml(o.oldPriceLabel)}</s>` : "";
+  return `${o.isFree ? "🎁" : "💰"} <b>${escapeHtml(offerPrice(o, lang))}</b>${old}`;
+}
+
+const photoBlock = (urls) => {
+  const imgs = (urls || []).map((u) => `<img src="${escapeHtml(u)}"/>`).join("");
+  return urls && urls.length > 1 ? `<tg-slideshow>${imgs}</tg-slideshow>` : imgs;
+};
+
 export function offerCaption(o, lang, now) {
   const created = Date.parse(o.createdAt);
-  const place = [o.city, o.district].filter(Boolean).join(", ");
-  const parts = [
-    `<b>${escapeHtml((o.title || "").slice(0, 200))}</b>`,
-    "",
-    `💰 ${escapeHtml(offerPrice(o, lang))}`,
-  ];
-  if (place) parts.push(`📍 ${escapeHtml(place)}`);
-  if (!Number.isNaN(created)) parts.push(t(lang, "posted", warsawTime(new Date(created)), agoLabel(created, now, lang)));
-  return parts.join("\n").slice(0, 1024);
+  const parts = [`<b>${escapeHtml((o.title || "").slice(0, 200))}</b>`, "", `💰 ${escapeHtml(offerPrice(o, lang))}`];
+  if (offerPlace(o)) parts.push(`📍 ${escapeHtml(offerPlace(o))}`);
+  if (!Number.isNaN(created)) parts.push(t(lang, "posted", warsawTime(new Date(created), now - created > 20 * 3600e3), agoLabel(created, now, lang)));
+  return parts.join("\n");
+}
+
+// One listing. kicker = line above it ("New for «ThinkPad»").
+export function offerView(o, lang, now, kicker = "") {
+  const place = escapeHtml(offerPlace(o));
+  const time = liveAgo(o, now, lang);
+  const attrs = attrRows(o.attrs, lang).map(([k, v]) => [escapeHtml(k), `<b>${escapeHtml(v)}</b>`]);
+  return {
+    text: (kicker ? `${kicker}\n\n` : "") + offerCaption(o, lang, now),
+    rich: [
+      kicker && `<p>${kicker}</p>`,
+      photoBlock(o.photos),
+      `<h3>${escapeHtml((o.title || "").slice(0, 200))}</h3>`,
+      `<p>${[richPrice(o, lang), place && `📍 ${place}`, time && `🕐 ${time}`].filter(Boolean).join("<br>")}</p>`,
+      table(attrs),
+      o.description && fold(t(lang, "l_desc"), `<p>${escapeHtml(o.description)}${o.description.length >= 500 ? "…" : ""}</p>`),
+      o.map && fold(t(lang, "l_map"), `<tg-map lat="${o.map.lat}" long="${o.map.lon}" zoom="${o.map.zoom}"/>`),
+    ].filter(Boolean).join(""),
+    photo: o.photo,
+  };
 }
 
 export function offerKeyboard(o, lang) {
-  return { inline_keyboard: [[{ text: t(lang, "b_open"), url: o.url }]] };
+  return { inline_keyboard: [[{ text: t(lang, "b_open"), url: o.url, style: "primary" }]] };
+}
+
+// Browsing "what's listed now": one message, ◀️ ▶️ change the listing in it.
+export function resultKeyboard(s, o, i, n, lang) {
+  const p = `s:${s.id}:`;
+  const on = s.delivery && s.delivery !== "off";
+  const rows = [...offerKeyboard(o, lang).inline_keyboard];
+  if (n > 1) rows.push([btn("◀️", `${p}res:${(i + n - 1) % n}`), btn(`📋 ${i + 1} / ${n}`, `${p}lst`), btn("▶️", `${p}res:${(i + 1) % n}`)]);
+  if (!on) rows.push([btn(t(lang, "b_alert_me"), `${p}deliv`, "success")]);
+  rows.push([btn(t(lang, "b_edit"), `${p}open`), s.temp ? btn(t(lang, "b_save"), `${p}save:${i}`) : btn(t(lang, "b_back"), "m:list")]);
+  return { inline_keyboard: rows };
+}
+
+const lineTitle = (o) => `<a href="${escapeHtml(o.url)}">${escapeHtml(cut(o.title || "", 80))}</a>`;
+
+const textLines = (offers, lang, now) => offers.map((o, i) => {
+  const ms = Date.parse(o.createdAt);
+  const info = [offerPrice(o, lang), o.district || o.city, Number.isNaN(ms) ? "" : agoLabel(ms, now, lang)];
+  return `${i + 1}. ${lineTitle(o)}\n     ${info.filter(Boolean).map(escapeHtml).join(" · ")}`;
+}).join("\n");
+
+// All found listings as one table; the numbers below open them.
+export function resultsListView(s, offers, lang, now) {
+  const head = t(lang, "found", offers.length);
+  const what = escapeHtml([searchTitle(s, lang), searchDetail(s, lang)].join(" · "));
+  return {
+    text: `<b>${head}</b>\n${what}\n\n` + textLines(offers, lang, now),
+    rich: `<h3>${head}</h3><p>${what}</p><table compact striped>${offers.map((o, i) =>
+      `<tr><td>${i + 1}</td><td><b>${escapeHtml(offerPrice({ ...o, negotiable: false }, lang))}</b></td><td>${lineTitle(o)} · ${escapeHtml(o.district || o.city || "")} · ${liveAgo(o, now, lang)}</td></tr>`).join("")}</table>`,
+  };
+}
+
+function numberRows(n, make) {
+  const rows = [];
+  for (let i = 0; i < n; i += 5) rows.push(Array.from({ length: Math.min(5, n - i) }, (_, j) => make(i + j)));
+  return rows;
+}
+
+export function resultsListKeyboard(s, n, lang) {
+  const p = `s:${s.id}:`;
+  return { inline_keyboard: [...numberRows(n, (i) => btn(String(i + 1), `${p}res:${i}`)), [btn(t(lang, "b_edit"), `${p}open`)]] };
+}
+
+// Several new listings in one message, each one folding out to its photo.
+export function digestView(offers, kicker, lang, now, footer = "") {
+  const rest = kicker.split("\n").slice(1).join("\n");
+  return {
+    text: `${kicker}\n\n` + textLines(offers, lang, now) + (footer ? `\n\n${footer}` : ""),
+    rich: `<h3>${kicker.split("\n")[0]}</h3>${rest ? `<p>${br(rest)}</p>` : ""}` + offers.map((o, i) =>
+      `<details${i ? "" : " open"}><summary>${i + 1}. <b>${escapeHtml(offerPrice(o, lang))}</b> · ${escapeHtml(cut(o.title || "", 80))}</summary>` +
+      photoBlock(o.photo ? [o.photo] : []) +
+      `<p>${[offerPlace(o) && `📍 ${escapeHtml(offerPlace(o))}`, `🕐 ${liveAgo(o, now, lang)}`].filter(Boolean).join("<br>")}</p>` +
+      (o.description ? `<p>${escapeHtml(cut(o.description, 220))}</p>` : "") + "</details>").join("") + (footer ? `<p>${footer}</p>` : ""),
+  };
+}
+
+export function digestKeyboard(s, offers, more, lang) {
+  const rows = numberRows(offers.length, (i) => ({ text: `↗️ ${i + 1}`, url: offers[i].url }));
+  if (more) rows.push([btn(t(lang, "b_show"), `s:${s.id}:show:new`, "primary")]);
+  return { inline_keyboard: rows };
 }
 
 // Removes the old "☰ Menu" keyboard under the message box, so Telegram's own
@@ -280,5 +439,5 @@ export function menuRowKeyboard() {
 }
 
 export function confirmClearKeyboard(lang) {
-  return { inline_keyboard: [[btn(t(lang, "b_yes_clear"), "m:clearok"), btn(t(lang, "b_back"), "m:list")]] };
+  return { inline_keyboard: [[btn(t(lang, "b_yes_clear"), "m:clearok", "danger"), btn(t(lang, "b_back"), "m:list")]] };
 }

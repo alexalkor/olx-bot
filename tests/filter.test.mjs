@@ -117,12 +117,13 @@ test("real sales mentioning skup or 'części pierwsze' stay; buy requests and s
   assert.ok(junkReason({ title: "Xbox One do naprawy", description: "" }));
 });
 
-import { listText, listKeyboard } from "../cloudflare/lib/format.js";
+import { listView, listKeyboard } from "../cloudflare/lib/format.js";
 test("searches list shows bell icon and details; delete button stays a bare emoji", () => {
   const s = [{ id: "a", query: "ps5", categoryId: 1, categoryName: "Konsole", priceTo: 1500, delivery: "instant", location: { label: "Warszawa, Mazowieckie" } }, { id: "b", query: "xbox", delivery: "off" }];
-  const txt = listText(s, "en");
-  assert.match(txt, /^🔔 ps5 · Konsole · .*1500.* · Warszawa/);
-  assert.match(txt, /🔕 xbox/);
+  s[0].location.cityId = 1;
+  const txt = listView(s, "en").text;
+  assert.match(txt, /🔔 <b>ps5<\/b>\s+Konsole · .*1500.* · Warszawa/);
+  assert.match(txt, /🔕 <b>xbox/);
   assert.equal(listKeyboard(s, "en").inline_keyboard[0][1].text, "🗑");
 });
 
@@ -134,4 +135,16 @@ test("list bottom: New search + Clear all side by side, Menu alone last", () => 
   assert.deepEqual(rows.at(-1).map((b) => b.callback_data), ["m:menu"]);
   const one = listKeyboard([two[0]], "en").inline_keyboard;
   assert.equal(one.at(-2).length, 1);
+});
+
+test("excluded words match from the start of a word; excluding animals skips OLX's animal section", async () => {
+  const { matchesSearch, FREE_STUFF_EXCLUDES } = await import("../cloudflare/lib/filter.js");
+  const s = { freeOnly: true, excludeWords: FREE_STUFF_EXCLUDES };
+  const ok = (title, rootCategoryId = 628) => matchesSearch({ title, description: "", isFree: true, priceValue: 0, rootCategoryId }, s);
+  assert.equal(ok("Ławka do szkoty"), true); // "kot" inside a word
+  assert.equal(ok("Kotek szuka domu"), false);
+  assert.equal(ok("Lira szuka domu", 103), false); // no animal word, but an animal ad
+  assert.equal(matchesSearch({ title: "Laptop nieuszkodzony", description: "" }, { excludeWords: ["uszkodzony"] }), true);
+  assert.equal(matchesSearch({ title: "Продам собаку", description: "" }, { excludeWords: ["собак"] }), false);
+  assert.equal(matchesSearch({ title: "Dell/HP zestaw", description: "" }, { excludeWords: ["hp"] }), false);
 });

@@ -36,8 +36,8 @@ Telegram <--webhook--> Cloudflare Worker olx-free-stuff-worker --GET--> www.olx.
   with `scripts/update-filters.mjs` (instructions inside).
 - Source: `cloudflare/olx-free-stuff-worker.js` + `cloudflare/lib/*`, tests in
   `tests/` (`npm test`). Deployed by Cloudflare **Workers Builds on every push
-  to `main`** of this repo. Other branches get preview copies that share the
-  live KV but never touch the live bot's webhook or cron.
+  to `main`** of this repo. Other branches only get a test build (empty
+  `[previews]` in `wrangler.toml`): no live KV, webhook or cron.
 - Every screen is a "view" `{ text, rich, photo }` (top of
   `cloudflare/lib/format.js`): `rich` is Telegram rich-message HTML, `text` the
   plain version used for the simple look and whenever Telegram refuses the rich

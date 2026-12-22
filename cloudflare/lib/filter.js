@@ -138,10 +138,11 @@ export function junkReason(offer) {
   return null;
 }
 
-// Price slack: listings a little outside the chosen range still count
-// (100 zł, or 5% of the limit when that's more).
+// Price slack: listings a little outside the chosen range still count: 10% up
+// to 1000 zł, then 100 zł, then 5% when that's more (from 2000 zł).
 export function priceSlack(v) {
-  return Math.max(100, Math.round(Math.abs(v) * 0.05));
+  const n = Math.abs(v);
+  return Math.round(Math.max(Math.min(100, n * 0.1), n * 0.05));
 }
 export function priceBounds(search) {
   return {

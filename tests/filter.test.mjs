@@ -21,13 +21,14 @@ test("excluded words are case-insensitive, title or description", () => {
   assert.equal(matchesSearch(o(1, "Laptop", { description: "jak dell" }), s), false);
   assert.equal(matchesSearch(o(1, "Laptop HP"), s), true);
 });
-test("price bounds with ~100 zł slack; unknown price passes", () => {
+test("price bounds with ~10% slack; unknown price passes", () => {
   const s = { priceFrom: 500, priceTo: 1500 };
-  assert.equal(matchesSearch(o(1, "a", { priceValue: 399 }), s), false);
+  assert.equal(matchesSearch(o(1, "a", { priceValue: 449 }), s), false);
   assert.equal(matchesSearch(o(1, "a", { priceValue: 1601 }), s), false);
-  assert.equal(matchesSearch(o(1, "a", { priceValue: 420 }), s), true);
+  assert.equal(matchesSearch(o(1, "a", { priceValue: 460 }), s), true);
   assert.equal(matchesSearch(o(1, "a", { priceValue: 1590 }), s), true);
   assert.equal(matchesSearch(o(1, "a", { priceValue: 900 }), s), true);
+  assert.equal(matchesSearch(o(1, "a", { priceValue: 111 }), { priceTo: 100 }), false);
   // big limits get 5%: 3500 -> up to 3675
   assert.equal(matchesSearch(o(1, "a", { priceValue: 3650 }), { priceTo: 3500 }), true);
   assert.equal(matchesSearch(o(1, "a", { priceValue: null }), s), true);

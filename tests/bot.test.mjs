@@ -253,7 +253,7 @@ test("old bot buttons still answer", async () => {
 const kbOf = (net) => screen(net).body.reply_markup.inline_keyboard.flat();
 const idxOf = (cat, key) => categoryFilters(cat).findIndex((x) => x.key === key);
 
-test("search screen has 9 buttons; More holds free/real/excluded/rename/delete", async () => {
+test("search screen has 9 buttons; More holds real/excluded/rename/delete", async () => {
   const { run, net, kv } = setup();
   await run(msg("/new"));
   const [s] = await st.getSearches(kv, 42);
@@ -261,15 +261,17 @@ test("search screen has 9 buttons; More holds free/real/excluded/rename/delete",
   assert.equal(main.length, 9);
   assert.ok(main.includes(`s:${s.id}:flt`) && main.includes(`s:${s.id}:loc`));
   assert.equal((await st.getSearch(kv, 42, s.id)).location.label, "Warszawa"); // default
-  await run(cb(`s:${s.id}:flt`)); // no category yet: location + hint
+  await run(cb(`s:${s.id}:flt`)); // no category yet: hint + the way to pick one
   assert.match(screen(net).body.text, /Pick a category/);
-  assert.ok(kbOf(net).some((b) => b.callback_data === `s:${s.id}:loc`));
+  assert.ok(kbOf(net).some((b) => b.callback_data === `s:${s.id}:cat`));
   await run(cb(`s:${s.id}:xtra`));
   const data = kbOf(net).map((b) => b.callback_data);
-  for (const a of ["free", "real", "excl", "ren", "del", "open"]) assert.ok(data.includes(`s:${s.id}:${a}`), a);
-  await run(cb(`s:${s.id}:free`));
+  for (const a of ["real", "excl", "ren", "del", "open"]) assert.ok(data.includes(`s:${s.id}:${a}`), a);
+  await run(cb(`s:${s.id}:pr:free`));
   assert.equal((await st.getSearch(kv, 42, s.id)).freeOnly, true);
-  assert.ok(kbOf(net).some((b) => b.callback_data === `s:${s.id}:del`)); // stays on More
+  const labels = kbOf(net).map((b) => b.text); // values are on the buttons
+  assert.ok(labels.includes("💰 free only") && labels.includes("📍 Warszawa") && labels.includes("🔤 Keywords"));
+  assert.doesNotMatch(textOf(screen(net)), /Warszawa/); // and not repeated above them
 });
 
 test("category tap on a leaf shows siblings + filters/up/clear, not the same screen", async () => {
@@ -348,18 +350,12 @@ test("long value lists page by 20 and callback data fits 64 bytes", async () => 
   for (const b of kbOf(net)) assert.ok(Buffer.byteLength(b.callback_data) <= 64, b.callback_data);
 });
 
-test("filters screen: rooms, then location, then parking; location Back returns to the search", async () => {
-  const { run, net, kv } = setup();
-  await run(msg("/new"));
-  const [s] = await st.getSearches(kv, 42);
-  await st.updateSearch(kv, 42, s.id, (x) => ({ ...x, categoryId: 15, categoryName: "Wynajem" }));
-  await run(cb(`s:${s.id}:flt`));
-  const texts3 = kbOf(net).slice(0, 3).map((b) => b.text);
-  assert.match(texts3[0], /Rooms/);
-  assert.match(texts3[1], /Location: Warszawa/);
-  assert.match(texts3[2], /Parking/);
-  await run(cb(`s:${s.id}:loc`));
-  assert.equal(kbOf(net).at(-1).callback_data, `s:${s.id}:open`);
+test("a listing names its place once; tapping it opens the map", async () => {
+  const { offerView } = await import("../cloudflare/lib/format.js");
+  const o = { title: "Rower", url: "https://x", city: "Warszawa", district: "Wola", priceLabel: "5 zł", createdAt: "2026-11-15T10:00:00Z" };
+  const withMap = offerView({ ...o, map: { lat: 52, lon: 21, zoom: 13 } }, "en", NOW).rich;
+  assert.match(withMap, /<summary>📍 Warszawa, Wola<\/summary><tg-map /);
+  for (const html of [withMap, offerView(o, "en", NOW).rich]) assert.equal(html.match(/Warszawa/g).length, 1);
 });
 
 test("turning alerts on: one confirmation with the latest 3 matches, once", async () => {

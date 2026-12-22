@@ -45,7 +45,7 @@ test("rich HTML is balanced and escaped in every language and look", () => {
   const now = new Date("2026-11-15T11:00:00Z");
   const s = newSearch({ query: "<x> & y", delivery: "daily", excludeWords: ["a", "<b"], categoryId: 15, filters: { filter_enum_rooms: ["two"] } });
   for (const lang of Object.keys(I18N)) {
-    const views = { search: f.searchView(s, lang, I18N[lang].pick_deliv), main: f.mainView([s], lang), empty: f.listView([], lang), list: f.listView([s], lang),
+    const views = { search: f.searchView(s, lang), ask: f.searchView(s, lang, { ask: I18N[lang].pick_deliv }), main: f.mainView([s], lang), empty: f.listView([], lang), list: f.listView([s], lang),
       offer: f.offerView(o, lang, now, "k"), results: f.resultsListView(s, [o, o], lang, now), digest: f.digestView([o, o], "a\nb", lang, now, "more") };
     for (const [name, v] of Object.entries(views)) { check(v.rich, `${lang} ${name} rich`); check(v.text, `${lang} ${name} text`); assert.ok(!v.rich.includes("<x>") && !v.rich.includes("<b>LG")); }
   }

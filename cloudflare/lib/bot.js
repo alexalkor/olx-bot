@@ -117,8 +117,9 @@ async function showList(env, chatId, lang, deps, msgId) {
 }
 
 async function showSearch(env, chatId, search, lang, deps, msgId) {
-  return show(env, chatId, msgId, f.searchView(search, lang), f.searchKeyboard(search, lang), deps);
+  return show(env, chatId, msgId, f.searchView(search, lang, { note: isBlank(search) ? t(lang, "tip") : "" }), f.searchKeyboard(search, lang), deps);
 }
+const isBlank = (s) => s.temp && !s.query && !s.categoryId && !s.freeOnly && s.priceFrom == null && s.priceTo == null;
 
 async function showLocation(env, chatId, search, lang, deps, msgId) {
   const loc = search.location || {};
@@ -212,7 +213,7 @@ export async function runShowNow(env, chatId, search, lang, deps, msgId) {
 }
 
 async function showResult(env, chatId, search, list, i, lang, deps, msgId) {
-  if (!list.length) return show(env, chatId, msgId, f.searchView(search, lang, t(lang, "nothing")), f.searchKeyboard(search, lang), deps);
+  if (!list.length) return show(env, chatId, msgId, f.searchView(search, lang, { note: t(lang, "nothing") }), f.searchKeyboard(search, lang), deps);
   const at = Math.min(Math.max(0, i), list.length - 1);
   return show(env, chatId, msgId, f.offerView(list[at], lang, deps.now()), f.resultKeyboard(search, list[at], at, list.length, lang), deps);
 }
@@ -400,7 +401,7 @@ async function handleSearchAction(env, chatId, msgId, searchId, action, arg, lan
       await upd((x) => ({ ...x, filters: {} }));
       return showFilters(env, chatId, s, lang, deps, msgId);
     case "xtra":
-      return show(env, chatId, msgId, f.searchView(s, lang, t(lang, "xtra_title")), f.extraKeyboard(s, lang), deps);
+      return show(env, chatId, msgId, f.searchView(s, lang, { ask: t(lang, "xtra_title") }), f.extraKeyboard(s, lang), deps);
     case "loc":
       return showLocation(env, chatId, s, lang, deps, msgId);
     case "di": {
@@ -441,7 +442,7 @@ async function handleSearchAction(env, chatId, msgId, searchId, action, arg, lan
       await upd((x) => ({ ...x, realItemsOnly: !x.realItemsOnly }));
       return handleSearchAction(env, chatId, msgId, searchId, "xtra", "", lang, deps);
     case "deliv":
-      return show(env, chatId, msgId, f.searchView(s, lang, t(lang, "pick_deliv")), f.deliveryKeyboard(s, lang), deps);
+      return show(env, chatId, msgId, f.searchView(s, lang, { ask: t(lang, "pick_deliv") }), f.deliveryKeyboard(s, lang), deps);
     case "dv": {
       const v = ["off", "instant", "1h", "3h", "daily"].includes(arg) ? arg : "off";
       const nowIso = deps.now().toISOString();
@@ -465,7 +466,7 @@ async function handleSearchAction(env, chatId, msgId, searchId, action, arg, lan
     case "kw": case "price": case "excl": case "ren": case "city":
       return ask(env, chatId, msgId, s, { awaiting: action }, lang, deps);
     case "del":
-      return show(env, chatId, msgId, f.searchView(s, lang, `<b>${t(lang, "confirm_del")}</b>`), f.confirmDeleteKeyboard(s, lang), deps);
+      return show(env, chatId, msgId, f.searchView(s, lang, { ask: `<b>${t(lang, "confirm_del")}</b>` }), f.confirmDeleteKeyboard(s, lang), deps);
     case "delok":
       await st.deleteSearch(kv, chatId, s.id);
       deps.answer.text = t(lang, "deleted");

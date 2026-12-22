@@ -62,35 +62,44 @@ export function categoryLabel(s, lang) {
   return s.categoryId ? s.categoryName || String(s.categoryId) : t(lang, "l_any_cat");
 }
 
-// note = extra HTML under the summary (a question, a hint).
-export function searchView(s, lang, note = "") {
-  const on = s.delivery && s.delivery !== "off";
-  const excluded = (s.excludeWords || []).slice(0, 8).join(", ") + ((s.excludeWords || []).length > 8 ? ", …" : "");
-  const rows = [
-    [t(lang, "b_cat"), categoryLabel(s, lang)],
-    ...filtersSummary(s, lang),
-    [t(lang, "b_kw"), s.query || t(lang, "l_no_kw")],
-    [t(lang, "b_loc"), locationLabel(s)],
-    [t(lang, "b_price"), priceLabel(s, lang)],
-    [`🧹 ${t(lang, "l_real")}`, t(lang, s.realItemsOnly ? "l_on" : "l_off")],
-    ...(excluded ? [[`🚫 ${t(lang, "l_excluded")}`, excluded]] : []),
-    [`${on ? "🔔" : "🔕"} ${t(lang, "l_delivery")}`, deliveryLabel(s.delivery, lang)],
-  ].map((r) => r.map(escapeHtml));
+const lastPart = (name) => String(name || "").split(/\s*[>/›]\s*/).pop();
+
+// The search menu shows its settings on the buttons, so its text only adds what
+// they can't hold: the filters picked and the excluded words.
+// ask = a question instead (how often? delete?): those screens have other
+// buttons, so there one line says which search it is about.
+export function searchView(s, lang, { note = "", ask = "" } = {}) {
+  const words = s.excludeWords || [];
+  const excluded = words.slice(0, 8).join(", ") + (words.length > 8 ? ", …" : "");
   const title = escapeHtml(searchTitle(s, lang));
+  const rows = ask ? [] : [
+    ...filtersSummary(s, lang),
+    ...(excluded ? [[`🚫 ${t(lang, "l_excluded")}`, excluded]] : []),
+  ].map((r) => r.map(escapeHtml));
+  const end = ask ? [escapeHtml(searchDetail(s, lang)), ask] : note ? [note] : [];
   return {
-    text: `🔎 <b>${title}</b>\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}${note ? `\n\n${note}` : ""}`,
-    rich: `<h3>🔎 ${title}</h3>${table(rows.map(([k, v]) => [k, `<b>${v}</b>`]))}${note ? `<p>${br(note)}</p>` : ""}`,
+    text: [`🔎 <b>${title}</b>`, rows.map(([k, v]) => `${k}: ${v}`).join("\n"), ...end].filter(Boolean).join("\n\n"),
+    rich: `<h3>🔎 ${title}</h3>${table(rows.map(([k, v]) => [k, `<b>${v}</b>`]))}${end.map((x) => `<p>${br(x)}</p>`).join("")}`,
   };
 }
 
+// Each setting's button shows its current value ("📍 Warszawa"), or its name
+// when it isn't set ("💰 Price").
 export function searchKeyboard(s, lang) {
   const p = `s:${s.id}:`;
   const on = s.delivery && s.delivery !== "off";
+  const setting = (key, value, data) => {
+    const name = t(lang, key);
+    return btn(value ? cut(`${name.split(" ")[0]} ${value}`, 40) : name, p + data);
+  };
+  const districts = (s.location && s.location.districtNames) || [];
+  const place = districts.length > 1 ? `${districts[0]} +${districts.length - 1}` : districts[0] || locationLabel(s);
+  const priced = s.freeOnly || s.priceFrom != null || s.priceTo != null;
   return {
     inline_keyboard: [
       [btn(t(lang, "b_show"), p + "show", "primary")],
-      [btn(t(lang, "b_cat"), p + "cat"), btn(t(lang, "b_kw"), p + "kw")],
-      [btn(t(lang, "b_loc"), p + "loc"), btn(t(lang, "b_price"), p + "price")],
+      [setting("b_kw", s.query, "kw"), setting("b_cat", s.categoryId && lastPart(categoryLabel(s, lang)), "cat")],
+      [setting("b_loc", place, "loc"), setting("b_price", priced && priceLabel(s, lang), "price")],
       [btn(t(lang, "b_filters", activeCount(s)), p + "flt"), btn(t(lang, "b_xtra"), p + "xtra")],
       [btn(`${t(lang, "b_deliv")}: ${deliveryLabel(s.delivery, lang)}`, p + "deliv", on ? "success" : undefined)],
       [btn(t(lang, "b_back"), "m:list")],
@@ -104,7 +113,7 @@ export function extraKeyboard(s, lang) {
   const onoff = (v) => (v ? "✅" : "⬜");
   return {
     inline_keyboard: [
-      [btn(`${onoff(s.freeOnly)} ${t(lang, "b_free")}`, p + "free"), btn(`${onoff(s.realItemsOnly)} ${t(lang, "b_real")}`, p + "real")],
+      [btn(`${onoff(s.realItemsOnly)} ${t(lang, "b_real")}`, p + "real")],
       [btn(t(lang, "b_excl"), p + "excl")],
       [btn(t(lang, "b_rename"), p + "ren"), btn(t(lang, "b_delete"), p + "del", "danger")],
       [btn(t(lang, "b_back"), p + "open")],
@@ -135,7 +144,7 @@ export function searchDetail(s, lang) {
   const parts = [];
   const title = searchTitle(s, lang);
   if (s.query && s.query !== title) parts.push(s.query);
-  if (s.categoryId && s.categoryName && s.categoryName !== title) parts.push(String(s.categoryName).split(/\s*[>/›]\s*/).pop());
+  if (s.categoryId && s.categoryName && s.categoryName !== title) parts.push(lastPart(s.categoryName));
   if (s.freeOnly || s.priceFrom != null || s.priceTo != null) parts.push(priceLabel(s, lang));
   parts.push(locationLabel(s));
   return parts.join(" · ");
@@ -241,8 +250,7 @@ export function filtersKeyboard(s, list, lang) {
     const v = filterValueText(f, set[f.key], lang);
     return [btn(`${filterName(f, lang)}: ${v || t(lang, "l_any")}`.slice(0, 64), `${p}fk:${i}`)];
   });
-  // 📍 right after the main filter (rooms, model, condition...)
-  rows.splice(Math.min(1, list.length), 0, [btn(`${t(lang, "b_loc")}: ${locationLabel(s)}`.slice(0, 64), `${p}loc`)]);
+  if (!s.categoryId) rows.push([btn(t(lang, "b_cat"), `${p}cat`, "primary")]);
   if (Object.keys(set).length) rows.push([btn(t(lang, "b_clear_filters"), `${p}fc`)]);
   rows.push([btn(t(lang, "b_back"), `${p}open`)]);
   return { inline_keyboard: rows };
@@ -350,7 +358,7 @@ export function offerCaption(o, lang, now) {
 
 // One listing. kicker = line above it ("New for «ThinkPad»").
 export function offerView(o, lang, now, kicker = "") {
-  const place = escapeHtml(offerPlace(o));
+  const place = `📍 ${escapeHtml(offerPlace(o) || o.map && t(lang, "b_loc").split(" ").slice(1).join(" ") || "")}`.trim();
   const time = liveAgo(o, now, lang);
   const attrs = attrRows(o.attrs, lang).map(([k, v]) => [escapeHtml(k), `<b>${escapeHtml(v)}</b>`]);
   return {
@@ -359,10 +367,11 @@ export function offerView(o, lang, now, kicker = "") {
       kicker && `<p>${kicker}</p>`,
       photoBlock(o.photos),
       `<h3>${escapeHtml((o.title || "").slice(0, 200))}</h3>`,
-      `<p>${[richPrice(o, lang), place && `📍 ${place}`, time && `🕐 ${time}`].filter(Boolean).join("<br>")}</p>`,
+      `<p>${[richPrice(o, lang), time && `🕐 ${time}`].filter(Boolean).join("<br>")}</p>`,
+      // The place is written once: tapping it opens the map.
+      o.map ? fold(place, `<tg-map lat="${o.map.lat}" long="${o.map.lon}" zoom="${o.map.zoom}"/>`) : place !== "📍" && `<p>${place}</p>`,
       table(attrs),
       o.description && fold(t(lang, "l_desc"), `<p>${escapeHtml(o.description)}${o.description.length >= 500 ? "…" : ""}</p>`),
-      o.map && fold(t(lang, "l_map"), `<tg-map lat="${o.map.lat}" long="${o.map.lon}" zoom="${o.map.zoom}"/>`),
     ].filter(Boolean).join(""),
     photo: o.photo,
   };

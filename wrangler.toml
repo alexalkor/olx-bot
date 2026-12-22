@@ -14,3 +14,8 @@ id = "d3d465889d804bee80280fccdd8ef67c"
 # when due. See cloudflare/lib/cron.js.
 [triggers]
 crons = ["*/2 * * * *"]
+
+# Branch previews (`wrangler preview`) refuse to build without this section.
+# Left empty on purpose: a preview only proves the build works and never
+# touches the live KV.
+[previews]

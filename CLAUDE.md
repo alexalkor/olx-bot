@@ -89,3 +89,9 @@ yet, and always for: changing passwords, tokens or secrets, deleting data, or
 changing scheduled tasks. In this repo a push to `main` deploys the live
 Worker automatically (Cloudflare Workers Builds); after merging, check
 `/health` shows the new version.
+
+## Checks and safety
+- Run `sh scripts/check.sh` before every push (CI runs the same file). Fix the cause of a failure; never skip a check or retry it into green, because a green that means nothing hides real breakage.
+- Once per clone: `git config core.hooksPath .githooks`, so a failing check stops the push. It switches off `.git/hooks`, so copy any hooks found there into `.githooks` first.
+- To try the change as a user would, follow `.claude/skills/verify/SKILL.md`.
+- Principles: `docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md`; review rules: `REVIEW.md`.
